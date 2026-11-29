@@ -128,15 +128,29 @@ def gom_anh_tinh(root, ma_tinh, slug, tu, den):
 
 
 def gom_anh_toan_quoc(root, tu, den):
+    """Ảnh ghép cả nước. Ba kiểu tên tệp, do hai bộ dựng khác nhau sinh ra:
+
+        NTL_2020-07_cog.tif   build_monthly_cogs — VIIRS theo tháng
+        VIIRS_2020_cog.tif    build_cogs        — VIIRS theo năm
+        DMSP_2010_cog.tif     build_cogs        — DMSP theo năm
+
+    Bắt sót kiểu nào là giai đoạn ấy không có ảnh toàn quốc mà không báo gì.
+    """
     cog = Path(root) / 'cog'
     if not cog.is_dir():
         return []
     ra = []
-    for path in sorted(cog.rglob('NTL_*.tif')):
-        khop = re.search(r'NTL_(\d{4})-(\d{2})', path.name)
-        if khop and tu <= int(khop.group(1)) <= den:
-            ra.append({'path': path, 'nguon': 'GHEP', 'nam': int(khop.group(1)),
-                       'thang': int(khop.group(2))})
+    for path in sorted(cog.rglob('*.tif')):
+        thang = re.search(r'NTL_(\d{4})-(\d{2})', path.name)
+        nam_ = re.search(r'^(VIIRS|DMSP)_(\d{4})_cog', path.name)
+        if thang:
+            n, t, nguon = int(thang.group(1)), int(thang.group(2)), 'VIIRS'
+        elif nam_:
+            n, t, nguon = int(nam_.group(2)), 0, nam_.group(1)
+        else:
+            continue
+        if tu <= n <= den:
+            ra.append({'path': path, 'nguon': nguon, 'nam': n, 'thang': t})
     return ra
 
 
@@ -175,10 +189,13 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--root', type=Path, required=True, help=r'Ổ dữ liệu, ví dụ E:\SatelliteData')
     p.add_argument('--dich', type=Path, help='Thư mục dựng cây; bỏ trống thì chỉ kiểm kê')
-    p.add_argument('--tu', type=int, default=2013)
+    p.add_argument('--tu', type=int, default=2004)
     p.add_argument('--den', type=int, default=2025)
     p.add_argument('--kiem-ke', action='store_true', dest='kiem_ke',
                    help='Chỉ đếm và đo dung lượng, không chép gì')
+    p.add_argument('--gop-nguon', action='store_true', dest='gop_nguon',
+                   help='Để chung DMSP và VIIRS trong một thư mục tỉnh. Mặc định TÁCH, '
+                        'vì hai nguồn khác đơn vị đo và để lẫn là mời người đọc so nhầm.')
     p.add_argument('--ten-tran', action='store_true', dest='ten_tran',
                    help='Tên thư mục không đánh số (thứ tự hiển thị tuỳ máy người xem)')
     p.add_argument('--ke-ca-chua-cat', action='store_true', dest='ke_ca',
@@ -238,11 +255,18 @@ def main():
     danh_muc, chua_cat = [], []
     da_chep = 0
 
+    # Tên thư mục con mang luôn đơn vị đo: người mở thư mục thấy ngay hai nguồn
+    # không cùng thang, trước khi kịp so hai con số với nhau.
+    THU_MUC_NGUON = {'DMSP': 'DMSP - theo nam - don vi DN',
+                     'VIIRS': 'VIIRS - theo thang - don vi nW tren cm2 tren sr'}
+
     def chep_nhom(ten_thu_muc, cac_anh, ten_tinh, ma_tinh):
         nonlocal da_chep
-        d = a.dich / ten_thu_muc
-        d.mkdir(parents=True, exist_ok=True)
         for x in cac_anh:
+            d = a.dich / ten_thu_muc
+            if not a.gop_nguon and ma_tinh and x['nguon'] in THU_MUC_NGUON:
+                d = d / THU_MUC_NGUON[x['nguon']]
+            d.mkdir(parents=True, exist_ok=True)
             try:
                 rong = ty_le_nodata(x['path'])
             except Exception as loi:                                   # noqa: BLE001
@@ -255,7 +279,7 @@ def main():
             if not dich.exists() or dich.stat().st_size != x['path'].stat().st_size:
                 shutil.copy2(x['path'], dich)
             da_chep += 1
-            danh_muc.append({'thu_muc': ten_thu_muc, 'province_code': ma_tinh,
+            danh_muc.append({'thu_muc': str(d.relative_to(a.dich)), 'province_code': ma_tinh,
                              'province_name': ten_tinh, 'source': x['nguon'],
                              'year': x['nam'], 'month': x['thang'],
                              'file': dich.name, 'size_bytes': dich.stat().st_size,

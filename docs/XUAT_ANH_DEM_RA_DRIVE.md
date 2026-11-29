@@ -42,15 +42,25 @@ Cây dựng ra:
 
 ```
 E:\Drive_CoDung\
-├── 00 - Toan quoc\        ảnh ghép cả nước theo tháng
+├── 00 - Toan quoc\        ảnh ghép cả nước: DMSP theo năm, VIIRS theo năm và theo tháng
 ├── 01 - An Giang\
+│   ├── DMSP - theo nam - don vi DN\
+│   └── VIIRS - theo thang - don vi nW tren cm2 tren sr\
 ├── 02 - Ba Ria - Vung Tau\
-├── 03 - Bac Lieu\
 ├── ...
 ├── 63 - Yen Bai\
 ├── DANH_MUC.csv           từng tệp: tỉnh, năm, tháng, nguồn, dung lượng, % NoData, SHA-256
 └── DOC_TRUOC.txt          giải thích cho cô: đơn vị, cách đọc, mở bằng gì
 ```
+
+### Vì sao tách DMSP và VIIRS thành hai thư mục con
+
+Hai nguồn **khác đơn vị đo**: DMSP tính bằng DN (0–63), VIIRS tính bằng nW/cm²/sr.
+Để lẫn trong một thư mục là mời người đọc mở hai ảnh cạnh nhau rồi so số — và nhìn
+ảnh thì không có gì cảnh báo. Tên thư mục mang luôn đơn vị để thấy ngay trước khi
+kịp so.
+
+Muốn gộp chung thì thêm `--gop-nguon`.
 
 ### Vì sao đánh số ở đầu tên thư mục
 
