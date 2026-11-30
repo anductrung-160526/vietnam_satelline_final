@@ -63,10 +63,22 @@
 
     <section id="khung-phai">
       <div id="the-so" class="the-so"></div>
+      <!-- Xem chi tiết ngay tại màn ảnh đêm, khỏi phải sang màn khác rồi lọc lại tỉnh. -->
+      <div class="nut-chi-tiet" id="nut-chi-tiet">
+        <button type="button" data-chitiet="dem" aria-expanded="false" aria-controls="o-chi-tiet">Chi tiết chỉ số đêm</button>
+        <button type="button" data-chitiet="kinhte" aria-expanded="false" aria-controls="o-chi-tiet">Chi tiết chỉ số kinh tế đêm</button>
+      </div>
       <div id="khung-ban-do">
         <div id="ban-do"></div>
         <div class="lop-noi" id="nhan-pham-vi"></div>
         <div class="lop-noi thang-mau" id="thang-mau"></div>
+        <aside class="o-chi-tiet" id="o-chi-tiet" hidden role="dialog" aria-labelledby="chi-tiet-ten">
+          <header>
+            <h3 id="chi-tiet-ten"></h3>
+            <button type="button" id="dong-chi-tiet" title="Ẩn để xem ảnh" aria-label="Ẩn bảng chi tiết">✕</button>
+          </header>
+          <div id="chi-tiet-than"></div>
+        </aside>
       </div>
     </section>
   </div>

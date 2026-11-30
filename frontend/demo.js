@@ -57,7 +57,76 @@ function initDemoContext(){
     applySharedContext($('context-province').value, Number($('context-year').value), Number($('context-month').value));
   $('layer-mode').onchange = renderDemoLayer;
   $('nut-tai-anh').onclick = downloadSelectedImage;
+  for(const button of document.querySelectorAll('[data-chitiet]'))
+    button.onclick = () => moChiTiet(button.dataset.chitiet);
+  $('dong-chi-tiet').onclick = dongChiTiet;
+  document.addEventListener('keydown', event => {
+    if(event.key === 'Escape' && chiTietDangMo) dongChiTiet();
+  });
   syncContext();
+}
+
+/* ===== Bảng chi tiết mở ngay trên màn ảnh đêm =====
+   Mọi số lấy từ chính /api/demo/province của ngữ cảnh đang xem, không gọi thêm API và
+   không tính lại gì: bảng này chỉ là cách trình bày khác của cùng bộ số. */
+const CHI_TIET_KINH_TE = new Set(['grdp_so_sanh','grdp_hien_hanh','gdp_change_pct',
+                                  'light_gdp_elasticity','sol_gdp_ratio','predicted_gdp']);
+const TEN_CHI_TIET = {dem:'Chi tiết chỉ số đêm', kinhte:'Chi tiết chỉ số kinh tế đêm'};
+let chiTietDangMo = null;
+
+function moChiTiet(loai){
+  if(chiTietDangMo === loai){ dongChiTiet(); return; }
+  chiTietDangMo = loai;
+  $('o-chi-tiet').hidden = false;
+  $('khung-ban-do').classList.add('co-chi-tiet');
+  veChiTiet();
+}
+function dongChiTiet(){
+  chiTietDangMo = null;
+  $('o-chi-tiet').hidden = true;
+  $('khung-ban-do').classList.remove('co-chi-tiet');
+  for(const button of document.querySelectorAll('[data-chitiet]'))
+    button.setAttribute('aria-expanded','false');
+}
+function veChiTiet(){
+  if(!chiTietDangMo) return;
+  for(const button of document.querySelectorAll('[data-chitiet]'))
+    button.setAttribute('aria-expanded', String(button.dataset.chitiet === chiTietDangMo));
+  $('chi-tiet-ten').textContent = TEN_CHI_TIET[chiTietDangMo];
+  const than = $('chi-tiet-than');
+  if(!demoSelection.code){
+    than.innerHTML = '<p class="empty-state">Chọn một tỉnh để xem chi tiết ở mốc đang hiển thị.</p>';
+    return;
+  }
+  if(!demoDetails){
+    than.innerHTML = '<p class="canh thieu">Chưa đọc được dữ liệu tỉnh ở mốc này.</p>';
+    return;
+  }
+  const kinhTe = chiTietDangMo === 'kinhte';
+  // Băng ảnh Raw không phải một con số của mốc, nên để ở màn tải ảnh chứ không vào bảng.
+  const fields = demoDetails.fields.filter(f =>
+    !f.is_raster && CHI_TIET_KINH_TE.has(f.field) === kinhTe);
+  const name = demoDetails.province?.province_name || demoSelection.code;
+  let html = `<p class="pham-vi">${thoat(name)} · ${contextPeriod()} · nguồn ${thoat(demoDetails.source)}`
+    + ` · đơn vị bức xạ ${thoat(demoDetails.unit)}</p>`;
+  if(!fields.length){
+    than.innerHTML = html + '<p class="empty-state">Không có chỉ số nào thuộc nhóm này ở mốc đang chọn.</p>';
+    return;
+  }
+  const nhom = kinhTe ? [['Raw','Dữ liệu đầu vào · Raw'],['Processed','Chỉ số tính toán · Processed']]
+                      : [['Processed','Chỉ số tính toán · Processed'],['Raw','Dữ liệu đầu vào · Raw']];
+  for(const [stage, label] of nhom){
+    const group = fields.filter(f => f.stage === stage);
+    if(!group.length) continue;
+    html += `<table><caption>${thoat(label)}</caption><thead><tr><th>Chỉ số</th><th>Giá trị</th><th>Đơn vị</th></tr></thead><tbody>`
+      + group.map(f => `<tr><td title="${thoat(f.definition || f.name)}">${thoat(f.name)}</td>`
+        + `<td class="gt">${valueCell(f.value, f.reason)}</td>`
+        + `<td class="dvi">${thoat(f.unit || '')}</td></tr>`).join('')
+      + '</tbody></table>';
+  }
+  if(kinhTe)
+    html += '<p class="nho">GRDP chỉ có ở dòng theo năm. Hồi quy ánh sáng–GRDP và Moran’s I nằm ở màn "Chỉ số kinh tế đêm".</p>';
+  than.innerHTML = html;
 }
 async function applySharedContext(code, year, month, fromPanel=false){
   // Tạm dừng refresh trong các thay đổi nội bộ để tránh nhiều request dùng ngữ cảnh nửa cũ.
@@ -151,6 +220,9 @@ function renderClassSummary(data){
     + `</tbody></table>${audit}<p class="nho">${thoat(methodNote)} Ngưỡng giữ cố định giữa các năm. % tỉnh dùng diện tích tự nhiên làm mẫu số; NoData không thuộc lớp tối. ${fractional ? 'Diện tích tính theo phần giao pixel với tỉnh trong EPSG:6933.' : 'Kết quả cũ tính cả pixel giao biên; cần tính lại diện tích phần giao.'}</p>`;
 }
 function renderDemoLayer(){
+  // Gọi ở đây vì mọi nhánh của refreshDemo đều đi qua, kể cả nhánh lỗi và nhánh toàn quốc:
+  // bảng chi tiết đang mở phải đổi theo tỉnh/mốc chứ không giữ số của ngữ cảnh cũ.
+  veChiTiet();
   const mode = $('layer-mode').value;
   const data = demoDetails;
   let item = mode === 'classes' ? data?.class_asset : data?.processed_asset;

@@ -92,6 +92,46 @@ button.nho:hover{border-color:var(--nhan);color:var(--nhan)}
 .the .dvi{font-family:ui-monospace,monospace;font-size:.72rem;color:var(--chu-mo);
   overflow:hidden;text-overflow:ellipsis}
 
+/* Hai nút mở bảng chi tiết ngay trên màn ảnh đêm; bảng hiện đè lên bản đồ rồi ẩn đi. */
+.nut-chi-tiet{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 12px;
+  border-bottom:1px solid var(--vien);background:var(--nen-nhat)}
+.nut-chi-tiet button{font:inherit;font-size:.8rem;color:var(--chu);cursor:pointer;
+  background:var(--nen-cao);border:1px solid var(--vien);border-radius:7px;padding:6px 13px}
+.nut-chi-tiet button:hover{border-color:var(--nhan);color:var(--nhan)}
+.nut-chi-tiet button[aria-expanded="true"]{background:var(--nhan);color:#18120a;
+  border-color:var(--nhan);font-weight:600}
+.nut-chi-tiet button:focus-visible{outline:2px solid var(--lam);outline-offset:2px}
+
+.o-chi-tiet{position:absolute;z-index:4;top:12px;right:12px;bottom:12px;width:min(420px,calc(100% - 24px));
+  display:flex;flex-direction:column;background:rgba(8,12,22,.96);border:1px solid var(--vien);
+  border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.o-chi-tiet[hidden]{display:none}
+.o-chi-tiet header{display:flex;align-items:center;gap:10px;padding:10px 13px;
+  border-bottom:1px solid var(--vien)}
+.o-chi-tiet header h3{margin:0;font-size:.9rem;font-weight:600;color:var(--nhan)}
+#dong-chi-tiet{margin-left:auto;font:inherit;line-height:1;color:var(--chu-mo);cursor:pointer;
+  background:transparent;border:1px solid var(--vien);border-radius:6px;padding:3px 8px}
+#dong-chi-tiet:hover{color:var(--chu);border-color:var(--do)}
+#chi-tiet-than{overflow:auto;padding:11px 13px}
+#chi-tiet-than .pham-vi{margin:0 0 9px;font-size:.76rem;color:var(--chu-mo)}
+#chi-tiet-than table{width:100%;border-collapse:collapse;font-size:.79rem}
+#chi-tiet-than th,#chi-tiet-than td{text-align:left;padding:5px 6px;
+  border-bottom:1px solid var(--vien);vertical-align:top}
+#chi-tiet-than th{color:var(--chu-mo);font-weight:500;font-size:.72rem;
+  text-transform:uppercase;letter-spacing:.06em}
+#chi-tiet-than td.gt{font-family:ui-monospace,monospace;text-align:right;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Lý do thiếu số dài hơn một con số nhiều: cho nó xuống dòng, nếu không bảng
+   bị đẩy ngang và cột đơn vị bị cắt mất. */
+#chi-tiet-than td.gt .missing{display:inline-block;white-space:normal;text-align:left;max-width:150px}
+#chi-tiet-than td.dvi{color:var(--chu-mo);font-size:.72rem}
+/* Nút phóng to và thước tỷ lệ của bản đồ nằm đúng chỗ bảng che: ẩn đi khi bảng mở,
+   hiện lại khi đóng, để mép bảng không lòi ra nửa cái nút. */
+#khung-ban-do.co-chi-tiet .maplibregl-ctrl-top-right,
+#khung-ban-do.co-chi-tiet .maplibregl-ctrl-bottom-right{display:none}
+#chi-tiet-than caption{caption-side:top;text-align:left;padding:9px 0 5px;
+  font-size:.72rem;color:var(--chu-mo);text-transform:uppercase;letter-spacing:.07em}
+
 #khung-ban-do{position:relative;flex:1;min-height:200px;background:#05070d}
 #ban-do{position:absolute;inset:0}
 .lop-noi{position:absolute;z-index:2;background:rgba(8,12,22,.82);
