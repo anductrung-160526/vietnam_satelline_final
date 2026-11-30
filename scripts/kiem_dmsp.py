@@ -11,6 +11,7 @@ import argparse
 import csv
 from collections import Counter, defaultdict
 from pathlib import Path
+from pathlib import Path as pathlib_Path
 
 
 def doc(path):
@@ -25,6 +26,8 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--chuan-bi', dest='chuan_bi', type=Path, required=True)
     p.add_argument('--nguon', default='DMSP')
+    p.add_argument('--trung', type=int, default=0, metavar='N',
+                   help='In N nhóm tỉnh-năm bị trùng kèm đường dẫn từng tệp')
     a = p.parse_args()
 
     kiem_ke = doc(a.chuan_bi/'image_inventory.csv')
@@ -66,6 +69,25 @@ def main():
             print(f'          {r["path"][:110]}')
     if not dem:
         print('  (không có issues nào — ảnh hợp lệ, vấn đề nằm chỗ khác)')
+
+    if a.trung:
+        nhom = defaultdict(list)
+        for r in hop:
+            nhom[(r.get('province_code'), r.get('year'), r.get('month'))].append(r)
+        trung = {k: v for k, v in nhom.items() if len(v) > 1}
+        print(f'\n=== NHÓM TRÙNG: {len(trung):,} tỉnh-năm, mỗi nhóm {sorted({len(v) for v in trung.values()})} tệp ===')
+        for k, v in list(sorted(trung.items()))[:a.trung]:
+            print(f'  tỉnh {k[0]} · năm {k[1]} · tháng {k[2]}')
+            for r in v:
+                print(f'      {r["path"]}')
+        thu_muc = Counter()
+        for v in trung.values():
+            for r in v:
+                phan = pathlib_Path(r['path']).parts
+                thu_muc['/'.join(phan[2:5])] += 1
+        print('\n  Các tệp trùng nằm ở những nhánh thư mục nào:')
+        for ten, n in thu_muc.most_common(10):
+            print(f'    {n:>6}  {ten}')
 
 
 if __name__ == '__main__':
