@@ -58,7 +58,7 @@ Lý do từng bước:
 
 | Lệnh | Trả lời câu gì |
 |---|---|
-| `python scripts\do_so_lop_sang.py` | dữ liệu đỡ được mấy lớp sáng, hay 5 chỉ là quy ước |
+| `python scripts\do_so_lop_sang.py` | dữ liệu đỡ được mấy lớp sáng, hay 5 chỉ là quy ước (GVF + Silhouette, có hai đường đối chứng; Silhouette thêm 30/11, chưa chạy trên ảnh thật) |
 | `python scripts\so_sanh_nguong_phan_lop.py` | ba cách chọn ngưỡng khác nhau ra sao (đã chạy 25/11) |
 | `python scripts\cot_rong.py` | cột nào toàn NULL, bảng nào rỗng |
 | `python scripts\doi_chieu_tu_dien.py` | bốn tầng có khớp từ điển không |

@@ -30,6 +30,12 @@ Dấu hiệu thật là mức tăng SỤP xuống gần 0 ngay sau một k nào 
 
 Script tìm k nhỏ nhất mà mức tăng kế tiếp dưới 5 % mức tăng hiện tại.
 
+SILHOUETTE (bổ sung). Cùng các phép chia Jenks tối ưu theo k, tính thêm chỉ số
+Silhouette trung bình có trọng số pixel, trên thang log. Cũng PHẢI đọc cùng hai
+đường đối chứng, vì phân bố liên tục không cụm thường vẫn cho Silhouette cao nhất
+ở k=2 — nên "k tốt nhất" chỉ có nghĩa khi dữ liệu thật vượt rõ đường log-chuẩn.
+Silhouette đo trên bin có trọng số (O(bin²)), không phải trên từng pixel.
+
     python scripts\do_so_lop_sang.py
     python scripts\do_so_lop_sang.py --k-max 12 --bin 512
 """
@@ -93,6 +99,43 @@ def jenks_moi_k(tam, dem, k_max):
     return sse, moc
 
 
+def silhouette_bin(tam, dem, nhan):
+    """Silhouette trung bình có trọng số pixel, tính trên bin 1 chiều.
+
+    Mỗi bin là `dem` pixel cùng toạ độ `tam`, nên khoảng cách giữa hai pixel cùng
+    bin bằng 0 và pixel không tính khoảng cách tới chính nó (mẫu số W_C − 1).
+    Lớp chỉ có một pixel cho s = 0 theo quy ước của scikit-learn. Trả về None nếu
+    chỉ có một lớp.
+    """
+    lop = np.unique(nhan)
+    if len(lop) < 2:
+        return None
+    d = np.abs(tam[:, None] - tam[None, :])
+    tong = np.stack([(d * dem[None, :])[:, nhan == c].sum(axis=1) for c in lop], axis=1)
+    cỡ = np.array([dem[nhan == c].sum() for c in lop])
+    idx = np.searchsorted(lop, nhan)
+    hang = np.arange(len(tam))
+    own_n = cỡ[idx]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        a = tong[hang, idx] / (own_n - 1)
+        tb = tong / cỡ[None, :]
+    tb[hang, idx] = np.inf
+    b = tb.min(axis=1)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        sil = (b - a) / np.maximum(a, b)
+    sil = np.where(own_n > 1, np.nan_to_num(sil, nan=0.0), 0.0)
+    return float((sil * dem).sum() / dem.sum())
+
+
+def duong_silhouette(tam, dem, moc, k_max):
+    """Silhouette của phép chia Jenks tối ưu ở mỗi k từ 2 tới k_max."""
+    kq = {}
+    for k in range(2, k_max + 1):
+        nhan = np.searchsorted(np.array(moc(k)), tam)
+        kq[k] = silhouette_bin(tam, dem, nhan)
+    return kq
+
+
 def duong_gvf(tam, dem, k_max):
     sse, moc = jenks_moi_k(tam, dem, k_max)
     goc = sse[1] or 1.0
@@ -140,11 +183,13 @@ def main():
 
     print(f'\nĐang chạy Fisher-Jenks tới k={a.k_max} cho ba bộ, trên {a.so_bin} bin…')
     ket = {}
+    sil = {}
     moc_that = None
     for ten, mau in (('THẬT', bright), ('doi_chung_tron', tron), ('doi_chung_cum', cum)):
         tam, dem = hist_tu_mau(mau, a.so_bin)
         gvf, moc = duong_gvf(tam, dem, a.k_max)
         ket[ten] = gvf
+        sil[ten] = duong_silhouette(tam, dem, moc, a.k_max)
         if ten == 'THẬT':
             moc_that = moc
 
@@ -168,6 +213,16 @@ def main():
               + f"{ket['doi_chung_tron'][k]:>9.3f}{tang(ket['doi_chung_tron'], k):>9.3f}"
               + f"{ket['doi_chung_cum'][k]:>9.3f}{tang(ket['doi_chung_cum'], k):>9.3f}")
 
+    print('\n=== SILHOUETTE THEO SỐ LỚP (Jenks, trọng số pixel, thang log) ===')
+    print('  Cao hơn là tách nhóm rõ hơn. Chỉ có nghĩa khi so với hai cột đối chứng.')
+    print(f'  {"k":>3}{"THẬT":>9}{"tròn":>9}{"cụm":>9}')
+    for k in range(2, a.k_max + 1):
+        print(f'  {k:>3}' + ''.join(f'{sil[t][k]:>9.3f}' for t in
+                                     ('THẬT', 'doi_chung_tron', 'doi_chung_cum')))
+
+    def k_sil(d):
+        return max(d, key=d.get)
+
     k_that = k_tu_nhien(ket['THẬT'])
     k_tron = k_tu_nhien(ket['doi_chung_tron'])
     k_cum = k_tu_nhien(ket['doi_chung_cum'])
@@ -175,6 +230,15 @@ def main():
     print(f'  đối chứng CÓ cụm (đáp án 3) : tìm được k = {k_cum}')
     print(f'  đối chứng KHÔNG cụm         : tìm được k = {k_tron}')
     print(f'  DỮ LIỆU THẬT                : tìm được k = {k_that}')
+    sk_that, sk_tron, sk_cum = (k_sil(sil[t]) for t in
+                                ('THẬT', 'doi_chung_tron', 'doi_chung_cum'))
+    print(f'  Silhouette cao nhất — cụm: k={sk_cum} · tròn: k={sk_tron} · THẬT: k={sk_that}')
+    chenh = sil['THẬT'][sk_that] - sil['doi_chung_tron'][sk_that]
+    print(f'  Silhouette THẬT ở k={sk_that} hơn đối chứng tròn cùng k: {chenh:+.3f}')
+    if sk_cum != 3:
+        print('  >>> Silhouette cũng trượt trên bộ có đáp án 3: đừng dùng nó để chọn k.')
+    elif chenh < 0.05:
+        print('  Silhouette THẬT không vượt rõ đường tròn: k đó không phải cấu trúc thật.')
     if k_cum != 3:
         print('\n  >>> Phép đo KHÔNG đáng tin: nó trượt cả trên bộ có đáp án biết trước.')
         print('      Đừng dùng kết quả dòng trên để quyết định gì.')
