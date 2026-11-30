@@ -245,6 +245,15 @@ def inventory(root, output, catalog, geometries, areas, years, sample_codes, inp
                     row['annual_evidence'] = tags.get('SOURCE', '')
                     if 'MEDIAN_OF_FILTERED_VIIRS_MONTHS' not in row['annual_evidence']:
                         issues.append('ANNUAL_PIXEL_COMPOSITE_NOT_DOCUMENTED')
+                if source == 'DMSP':
+                    # Mỗi tỉnh-năm DMSP có hai bản y hệt nhau: bản tải thô dưới raw_data và
+                    # bản của panel dưới data_intermediate. Ảnh DMSP không mang thẻ lọc nào
+                    # để phân biệt như VIIRS, nên cả hai đều sạch và chặn nhau bằng
+                    # DUPLICATE_CANDIDATE — hậu quả là KHÔNG ảnh DMSP nào vào được manifest.
+                    # Dùng đúng quy ước sẵn có của load_demo: dưới raw_data là bản thô.
+                    row['annual_evidence'] = tags.get('SOURCE', '')
+                    if 'raw_data' in path.parts:
+                        issues.append('DMSP_RAW_COPY_NOT_PROCESSED')
                 if code in sample_codes and year in {min(years), max(years)}:
                     if code in geometries and image.crs:
                         counts = audit_pixels(image, geometries[code])

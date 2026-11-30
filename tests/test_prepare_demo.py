@@ -212,3 +212,40 @@ def test_intersecting_border_pixels_are_warnings_not_dropped(tmp_path):
     assert all(not r['issues'] and r['warnings'] == 'BOUNDARY_INTERSECTION_PIXELS_INCLUDED' for r in rows)
     with (output/'manifest_candidates.csv').open(encoding='utf-8-sig') as f:
         assert all(r['boundary_rule'] == 'intersecting_pixel' for r in csv.DictReader(f))
+
+
+def make_dmsp(path, year):
+    """Ảnh DMSP theo năm: băng stable_lights, không có thẻ lọc nào như VIIRS."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = np.array([[0, 7]], dtype='float32')
+    with rasterio.open(path, 'w', driver='GTiff', height=1, width=2, count=1, dtype='float32',
+                       crs='EPSG:4326', nodata=-9999, transform=from_origin(105, 22, .01, .01)) as dst:
+        dst.write(data, 1)
+        dst.set_band_description(1, 'stable_lights')
+        dst.update_tags(SOURCE='DMSP', PERIOD=str(year))
+
+
+def test_ban_dmsp_duoi_raw_data_khong_chan_ban_da_xu_ly(tmp_path):
+    """Hai bản DMSP mỗi tỉnh-năm: bản thô dưới raw_data KHÔNG được chặn bản panel.
+
+    Trước khi sửa, cả hai bản đều sạch nên nhận DUPLICATE_CANDIDATE và KHÔNG ảnh
+    DMSP nào vào được manifest — toàn bộ chuỗi 2004-2013 biến mất khỏi app.
+    """
+    root = tmp_path/'data'
+    xu_ly = root/'VN_NTL_Panel_2004_2025/data_intermediate/DMSP/01_ha_noi/01_ha_noi_DMSP_2004.tif'
+    tho = root/'VN_NTL_Panel_2004_2025/raw_data/NTL/DMSP/01_ha_noi/01_ha_noi_DMSP_2004_province_v004.tif'
+    make_dmsp(xu_ly, 2004)
+    make_dmsp(tho, 2004)
+    output = tmp_path/'report'
+    output.mkdir()
+    summary = inventory(root, output, {'01': provinces()[0]}, {}, {'01': 10}, [2004], set())
+    assert summary['files'] == 2
+    assert summary['manifest_candidates'] == 1
+    with (output/'manifest_candidates.csv').open(encoding='utf-8-sig') as f:
+        chon = [r['path'] for r in csv.DictReader(f)]
+    assert chon == [str(xu_ly.resolve())]       # bản panel được chọn
+    with (output/'image_inventory.csv').open(encoding='utf-8-sig') as f:
+        theo_duong_dan = {r['path']: r['issues'] for r in csv.DictReader(f)}
+    assert theo_duong_dan[str(tho.resolve())] == 'DMSP_RAW_COPY_NOT_PROCESSED'
+    assert theo_duong_dan[str(xu_ly.resolve())] == ''
+    assert 'DUPLICATE_CANDIDATE' not in (output/'image_inventory.csv').read_text(encoding='utf-8-sig')
