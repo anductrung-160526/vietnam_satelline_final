@@ -19,7 +19,8 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 `backend/core/jenks.py` (mới), `build_light_classes.py` (có `--source VIIRS|DMSP`),
 `spatial_analysis.py` (pixel sáng lấy từ ngưỡng sáng, không từ mã lớp). Phân vị đã
 bị xoá khỏi mã phân lớp. Tên lớp mới: Không sáng / Sáng yếu / Sáng trung bình /
-Sáng mạnh / Sáng cực mạnh. Silhouette không tồn tại trong repo nên không có gì để xoá.
+Sáng mạnh / Sáng cực mạnh. Silhouette (thêm cùng ngày ở nhánh remote) đã bị xoá khỏi
+`do_so_lop_sang.py`; `tests/test_do_so_lop_sang.py` viết lại cho GVF và hai đường đối chứng.
 
 ## Việc đang làm
 
