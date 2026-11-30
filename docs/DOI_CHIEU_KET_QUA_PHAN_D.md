@@ -19,17 +19,13 @@
 | Sai lệch tổng diện tích lớn nhất | 3,637978807091713 × 10⁻¹² km²; sai số số thực, không đáng kể |
 | Trạng thái | 4.038 passed; 57 no_valid_pixels; khớp báo cáo tổng |
 
-## 2. Ngưỡng thật của lượt chạy
+## 2. Ngưỡng của lượt chạy — CHƯA CÓ SỐ THẬT
 
-| Lớp | Khoảng bức xạ, nW/cm²/sr |
-|---|---|
-| Tối / dưới ngưỡng nền | 0 ≤ r < 0,5 |
-| Sáng yếu | 0,5 ≤ r < 1,5 |
-| Sáng vừa | 1,5 ≤ r < 3,0850000381469727 |
-| Sáng mạnh | 3,0850000381469727 ≤ r < 17,459999084472656 |
-| Rất sáng | r ≥ 17,459999084472656 |
+Bộ mốc cũ của lượt 22/11 (`0,5 · 1,5 · 3,0850000381469727 · 17,459999084472656`, năm tham chiếu 2020, 147.598 pixel sáng) **đã bị thay** bằng Jenks Natural Breaks theo Li, Chen & Ma (2024). Xem [PHAN_LOP_SANG_PHAN_D.md, mục 2](PHAN_LOP_SANG_PHAN_D.md). Mọi `method.json` và ảnh phân lớp mang bộ cũ đều bị từ chối.
 
-Khi trình bày có thể làm tròn hai ngưỡng cuối thành **3,085** và **17,46**, nhưng bộ tính vẫn dùng số đầy đủ trong method.json. Năm tham chiếu 2020; method.json ghi 147.598 pixel sáng (r≥1,5) được dùng chọn phân vị. Đây là giá trị metadata do bộ tính cung cấp; bốn file không chứa danh sách bức xạ tham chiếu để tự tính lại P50/P90 độc lập. Giữ nhãn phân loại bức xạ thực nghiệm, không gọi đây là các ngưỡng kinh tế phổ quát.
+**Hiện chưa có bộ mốc Jenks thật nào.** Mốc chỉ có sau khi chạy `build_light_classes --source VIIRS` và `--source DMSP` trên máy có `E:\SatelliteData`. Cần gửi lại cho mỗi nguồn: `method.json` (có `breaks`, `mean_period_years`, `pixels_into_jenks`, `bins`, `gvf`) và `validation_report.json`.
+
+Các số trong mục 1 và mục 3 dưới đây thuộc lượt chạy cũ ngày 22/11; giữ để đối chiếu phần diện tích và chuỗi tháng, **không** còn hiệu lực cho bộ mốc.
 
 ## 3. Ảnh tháng thiếu dữ liệu
 

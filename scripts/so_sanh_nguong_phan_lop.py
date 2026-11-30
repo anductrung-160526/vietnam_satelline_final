@@ -1,19 +1,20 @@
-r"""So ba cách chọn hai mốc trên của phân lớp sáng, trên chính dữ liệu của dự án.
+r"""Đối chứng k-means với Fisher-Jenks trên chính dữ liệu của dự án.
 
 CHỈ ĐỌC. Không ghi cơ sở dữ liệu, không tạo ảnh, không đụng mã đang chạy.
-Mục đích: nhìn số rồi quyết, thay vì chọn theo tên thuật toán.
+Script này KHÔNG đặt mốc cho dự án: bộ mốc thật do `build_light_classes` tính bằng
+Jenks k=4 trên ảnh TRUNG BÌNH toàn giai đoạn, theo Li, Chen & Ma (2024).
 
-Ba cách so sánh, đều chỉ thay hai mốc TRÊN:
+Hai cách so sánh, đều chỉ thay hai mốc TRÊN:
 
-  phan_vi   P50/P90 của pixel sáng — cách đang dùng
   kmeans    k-means (Lloyd) k=3 trên log(bức xạ) của pixel sáng
   jenks     Fisher-Jenks k=3 trên log(bức xạ), giải bằng quy hoạch động
 
-Hai mốc DƯỚI giữ nguyên 0,5 và 1,5 ở cả ba cách. Đây là chủ ý, không phải lười:
-0,5 là ngưỡng nền và 1,5 là ngưỡng sáng, cả hai có căn cứ riêng và quyết định
-`sol`, `lit_pixels`, `lit_area_km2`. Thả cho thuật toán tự chọn cả bốn mốc thì
-`backend/data/spatial_analysis.py:108` âm thầm sai: chỗ đó dựa vào việc breaks[1]
-đúng bằng ngưỡng sáng để suy "lớp >= 2 tức là pixel sáng".
+Cách đặt mốc theo PHÂN VỊ (P50/P90) đã bị bỏ khỏi dự án, nên cũng bỏ khỏi bảng này.
+
+Hai mốc DƯỚI giữ nguyên 0,5 và 1,5 ở cả hai cách, chỉ để bảng so sánh được với
+nhau; đây KHÔNG phải quy ước của bộ phân lớp thật (bộ thật chỉ cố định mốc đầu là
+ngưỡng nền, ba mốc còn lại do Jenks đặt). `sol`, `lit_pixels`, `lit_area_km2` vẫn
+dùng ngưỡng nền 0,5 và ngưỡng sáng 1,5 độc lập với phân lớp.
 
 Vì sao log: bức xạ đêm đuôi rất nặng (một tỉnh có rad_max gấp hàng chục lần
 rad_mean). k-means và Jenks đều tối thiểu BÌNH PHƯƠNG sai lệch nên trên thang
@@ -33,9 +34,10 @@ import rasterio
 GOC = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GOC))
 
+from backend.core.jenks import TEN_LOP
+
 NGUONG_NEN = 0.5
 NGUONG_SANG = 1.5
-TEN_LOP = ['Tối / dưới ngưỡng nền', 'Sáng yếu', 'Sáng vừa', 'Sáng mạnh', 'Rất sáng']
 
 
 def anh_nam_tham_chieu(db, nam):
@@ -225,18 +227,16 @@ def main():
     print(f'{bright.size:,} pixel sáng (>= {NGUONG_SANG}) · '
           f'nhỏ nhất {bright.min():.2f} · lớn nhất {bright.max():.2f}')
 
-    q50, q90 = np.quantile(bright, [.5, .9], method='linear')
     tam, dem = hist_log(bright, a.so_bin)
     km = np.exp(kmeans_1d(tam, dem, 3))
     jk = np.exp(jenks_1d(tam, dem, 3))
 
-    cac_bo = [bo_moc('phan_vi (đang dùng)', [q50, q90]),
-              bo_moc('kmeans log', km),
+    cac_bo = [bo_moc('kmeans log', km),
               bo_moc('jenks log', jk)]
 
     print('\n=== BỐN MỐC ===')
     print('  SSE = tổng bình phương sai lệch trong nhóm trên thang log, tính trên hai')
-    print('  mốc trên. Cùng một hàm mục tiêu cho cả ba cách, THẤP HƠN LÀ CHIA TỐT HƠN.')
+    print('  mốc trên. Cùng một hàm mục tiêu cho cả hai cách, THẤP HƠN LÀ CHIA TỐT HƠN.')
     print(f'  {"cách":<22}{"mốc 1":>8}{"mốc 2":>8}{"mốc 3":>10}{"mốc 4":>10}{"SSE":>14}')
     for ten, b in cac_bo:
         gia = sse_theo_ranh(tam, dem, [np.log(b[2]), np.log(b[3])])
@@ -258,11 +258,11 @@ def main():
 
     print('\nĐỌC KẾT QUẢ')
     print('  Bộ nào dồn gần hết pixel vào một lớp là bộ chia kém, dù thuật toán nghe hay.')
-    print('  Mốc 1 và 2 giống nhau ở cả ba bộ là ĐÚNG: chỉ hai mốc trên được thay.')
+    print('  Mốc 1 và 2 giống nhau ở cả hai bộ là ĐÚNG: chỉ hai mốc trên được thay.')
     print('  Jenks tối ưu toàn cục nên nếu nó khác k-means thì k-means đã rơi cực trị')
     print('  địa phương — lúc đó chọn Jenks.')
-    print('\n  Số này CHƯA phải quyết định cuối: ngưỡng chốt rồi phải đóng băng và')
-    print('  chạy lại build_light_classes, vì ảnh phân lớp cũ mang thẻ THRESHOLDS khác.')
+    print('\n  Số này KHÔNG phải bộ mốc của dự án: mốc thật do build_light_classes tính')
+    print('  bằng Jenks trên ảnh trung bình toàn giai đoạn, trên thang tuyến tính.')
 
 
 if __name__ == '__main__':

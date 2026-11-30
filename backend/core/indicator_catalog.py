@@ -352,9 +352,10 @@ CATALOG = {'province_code': {'field': 'province_code',
                  'table': 'Night Data',
                  'group': 'Lớp sáng',
                  'stage': 'Processed',
-                 'definition': 'Mã lớp 0 tối/dưới nền; 1 yếu; 2 vừa; 3 mạnh; 4 rất sáng. '
-                               'NoData=255 không phải lớp tối.',
-                 'formula': 'digitize(R_i, [0,5; 1,5; q50; q90]); bằng ngưỡng thuộc lớp cao hơn.',
+                 'definition': 'Mã lớp 0 Không sáng; 1 Sáng yếu; 2 Sáng trung bình; 3 Sáng mạnh; '
+                               '4 Sáng cực mạnh. NoData=255 không phải lớp 0.',
+                 'formula': 'searchsorted(mốc, R_i, side=right) với mốc Jenks k=4 của nguồn; '
+                            'bằng mốc thuộc lớp cao hơn.',
                  'unit': '0–4',
                  'frequency': 'Năm/tháng'},
  'lower_bound': {'field': 'lower_bound',
@@ -362,9 +363,9 @@ CATALOG = {'province_code': {'field': 'province_code',
                  'table': 'Night Data',
                  'group': 'Lớp sáng',
                  'stage': 'Processed',
-                 'definition': 'Cận dưới bao gồm của lớp; 0; 0,5; 1,5; q50; q90.',
-                 'formula': 'l_k thuộc [0; 0,5; 1,5; q50; q90].',
-                 'unit': 'nW/cm²/sr',
+                 'definition': 'Cận dưới bao gồm của lớp; 0 rồi bốn mốc của bộ ngưỡng nguồn.',
+                 'formula': 'l_k thuộc [0; mốc_1; mốc_2; mốc_3; mốc_4].',
+                 'unit': 'nW/cm²/sr (VIIRS) hoặc DN (DMSP)',
                  'frequency': 'Theo bộ ngưỡng'},
  'upper_bound': {'field': 'upper_bound',
                  'name': 'upper_bound',
@@ -373,8 +374,8 @@ CATALOG = {'province_code': {'field': 'province_code',
                  'stage': 'Processed',
                  'definition': 'Cận trên không bao gồm; lớp 4 để trống nghĩa là không có cận hữu '
                                'hạn.',
-                 'formula': 'u_k thuộc [0,5; 1,5; q50; q90; +∞].',
-                 'unit': 'nW/cm²/sr',
+                 'formula': 'u_k thuộc [mốc_1; mốc_2; mốc_3; mốc_4; +∞].',
+                 'unit': 'nW/cm²/sr (VIIRS) hoặc DN (DMSP)',
                  'frequency': 'Theo bộ ngưỡng'},
  'light_class.area_km2': {'field': 'light_class.area_km2',
                           'name': 'light_class.area_km2',
@@ -402,22 +403,24 @@ CATALOG = {'province_code': {'field': 'province_code',
             'table': 'Night Data',
             'group': 'Lớp sáng',
             'stage': 'Processed',
-            'definition': 'Bốn ngưỡng dùng chung VIIRS; q50/q90 là phân vị trên pixel R≥1,5 của 63 '
-                          'ảnh năm 2020, theo số pixel, không theo trọng số diện tích.; '
-                          'fix_demo_data giữ snapshot 2020 đã chọn, không tự khẳng định đã fit lại '
-                          'phân vị sau sửa',
-            'formula': '[0,5; 1,5; quantile_0.5; quantile_0.9], nội suy tuyến tính.',
-            'unit': 'nW/cm²/sr',
+            'definition': 'Bốn ngưỡng dùng chung cho mọi năm của MỘT nguồn. Mốc đầu là cận dưới '
+                          'lớp 1 (VIIRS 0,5; DMSP 1); ba mốc còn lại do Jenks Natural Breaks k=4 '
+                          'đặt trên ảnh trung bình toàn giai đoạn (Li, Chen & Ma 2024), theo số '
+                          'pixel, không theo trọng số diện tích. VIIRS và DMSP có hai bộ riêng, '
+                          'không dùng chéo.',
+            'formula': '[cận dưới lớp 1; j1; j2; j3] với j là mốc Jenks k=4.',
+            'unit': 'nW/cm²/sr (VIIRS) hoặc DN (DMSP)',
             'frequency': 'Theo bộ ngưỡng'},
  'reference_year': {'field': 'reference_year',
                     'name': 'reference_year',
                     'table': 'Night Data',
                     'group': 'Lớp sáng',
                     'stage': 'Processed',
-                    'definition': 'Năm dùng chọn ngưỡng; mặc định 2020. Cố định ngưỡng giữa các '
-                                  'năm/tháng; không fit lại theo max từng ảnh.',
-                    'formula': '2020 mặc định; cần đủ 63 tỉnh.',
-                    'unit': 'năm',
+                    'definition': 'Di sản của bộ ngưỡng cũ. Bộ Jenks KHÔNG có năm tham chiếu nên '
+                                  'cột này bằng 0; giai đoạn của ảnh trung bình ghi ở '
+                                  'method.json (mean_period_years).',
+                    'formula': '0 với bộ Jenks; ngưỡng cố định giữa các năm/tháng.',
+                    'unit': 'năm (0 = không dùng)',
                     'frequency': 'Theo bộ ngưỡng'},
  'moran_i': {'field': 'moran_i',
              'name': 'Chỉ số tự tương quan không gian Moran’s I',

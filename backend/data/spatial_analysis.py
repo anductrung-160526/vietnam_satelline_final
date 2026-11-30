@@ -3,6 +3,7 @@ import math
 import numpy as np
 import rasterio
 from rasterio.warp import reproject, Resampling, transform
+from ..core.jenks import NGUONG_SANG
 from .build_light_classes import validate_breaks, validate_radiance
 
 CHANGE_NAMES = ['Không sáng ở cả hai năm', 'Giữ lớp sáng', 'Mới sáng', 'Mất sáng',
@@ -96,8 +97,11 @@ def displacement(start,end):
     return dict(centroid_shift_km=distance,centroid_bearing_deg=bearing,direction=names[int((bearing+22.5)//45)%8])
 
 
-def compare_rasters(start_path,end_path,code,area_model,breaks):
-    validate_breaks(breaks)
+def compare_rasters(start_path,end_path,code,area_model,breaks,kind='VIIRS'):
+    validate_breaks(breaks,kind)
+    # Pixel "sáng" lấy TRỰC TIẾP từ ngưỡng sáng của nguồn, không suy từ mã lớp:
+    # mốc Jenks không còn trùng ngưỡng sáng như bộ 0,5 · 1,5 · P50 · P90 trước đây.
+    nguong_sang=NGUONG_SANG[kind]
     with rasterio.open(start_path) as start,rasterio.open(end_path) as end:
         validate_radiance(end)
         before,regridded=aligned_radiance(start,end);after,_=aligned_radiance(end,end)
@@ -105,7 +109,7 @@ def compare_rasters(start_path,end_path,code,area_model,breaks):
         a=domain&np.isfinite(before);b=domain&np.isfinite(after);common=a&b
         first=np.searchsorted(breaks,np.where(common,before,0),side='right')
         last=np.searchsorted(breaks,np.where(common,after,0),side='right')
-        lit_a=first>=2;lit_b=last>=2
+        lit_a=common&(before>=nguong_sang);lit_b=common&(after>=nguong_sang)
         classes=np.full(end.shape,255,dtype='uint8')
         masks=[common&~lit_a&~lit_b,common&lit_a&lit_b&(first==last),common&~lit_a&lit_b,
                common&lit_a&~lit_b,common&lit_a&lit_b&(last>first),common&lit_a&lit_b&(last<first)]

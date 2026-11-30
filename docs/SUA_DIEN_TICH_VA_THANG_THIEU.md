@@ -46,7 +46,7 @@ Sau đó chạy:
 python -m backend.data.fix_demo_data --root "E:\SatelliteData" --prepared "E:\SatelliteData\_demo_preparation\20261121_224811_221282" --method-file "E:\SatelliteData\cog\light_classes\20261121_235905_739916\method.json" --publish
 ```
 
-Các đường dẫn lấy từ báo cáo thật đã gửi. `--method-file` giữ bốn mốc 0,5; 1,5; 3,0850000381469727; 17,459999084472656 của snapshot tham chiếu 2020 đã chọn, để so sánh trước/sau sửa trên cùng bộ chia. Không khẳng định hai phân vị này đã được fit lại từ ảnh 2020 sau sửa; method mới ghi preserved_reference_snapshot. Nếu sau này chốt lại mẫu tham chiếu thì cần chạy một phiên bản ngưỡng mới riêng.
+Các đường dẫn lấy từ báo cáo thật đã gửi. **Cảnh báo:** `method.json` của snapshot 22/11 mang bộ mốc cũ `0,5 · 1,5 · 3,085 · 17,46` (năm tham chiếu 2020) và **không còn dùng được** — bộ mốc đã chuyển sang Jenks Natural Breaks (xem [PHAN_LOP_SANG_PHAN_D.md](PHAN_LOP_SANG_PHAN_D.md), mục 2), nên `--method-file` trỏ vào snapshot cũ sẽ dừng với lỗi "không phải JENKS_LI2024_MEAN_IMAGE". Phải chạy `build_light_classes` cho từng nguồn để có `method.json` Jenks mới, rồi mới dùng đường dẫn đó ở đây.
 
 Lệnh thực hiện lần lượt:
 

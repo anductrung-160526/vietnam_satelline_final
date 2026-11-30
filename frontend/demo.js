@@ -9,7 +9,7 @@ let economyChart = null;
 let economyChartRenderer = null;
 let demoDetails = null;
 let economyBasis = 'so_sanh';
-const CLASS_NAMES = ['Tối / dưới ngưỡng nền','Sáng yếu','Sáng vừa','Sáng mạnh','Rất sáng'];
+const CLASS_NAMES = ['Không sáng','Sáng yếu','Sáng trung bình','Sáng mạnh','Sáng cực mạnh'];
 let demoSnapshotInitialized=false, demoSnapshotId=null, demoSnapshotChanged=false;
 function checkDemoSnapshot(data){
   // Thiếu metadata nghĩa là chưa biết, không phải dataset đã bị xóa/đổi.
@@ -137,10 +137,12 @@ function renderClassSummary(data){
   if(data.class_status !== 'ready'){
     $('class-summary').innerHTML = `<p class="empty-state">${thoat(data.class_reason)}</p>`; return;
   }
-  const reference = data.classes[0]?.status?.replace('empirical_reference_','');
-  const methodNote = /^20\d{2}$/.test(reference) ? `0,50 là ngưỡng nền của dự án; 1,50 kế thừa Task 3. Hai mốc còn lại là P50/P90 của pixel có r ≥ 1,50 trong năm tham chiếu ${reference}. Lựa chọn P50/P90 là quy ước thống kê thực nghiệm, chưa phải ngưỡng kinh tế được kiểm chứng hoặc chuẩn do EOG quy định.` : 'Bộ phân lớp kiểm thử hoặc chưa có nhãn năm tham chiếu.';
+  const status = data.classes[0]?.status || '';
+  const jenks = status.startsWith('JENKS_LI2024_MEAN_IMAGE');
+  const nguon = jenks ? status.split('_').pop() : '';
+  const methodNote = jenks ? `Mốc lớp 1 là ngưỡng không sáng của nguồn ${nguon}; ba mốc còn lại do Jenks Natural Breaks (k=4) đặt trên ảnh trung bình toàn giai đoạn, theo Li, Chen & Ma (2024). Đây là quy ước phân loại thống kê theo độ sáng tương đối, không phải ngưỡng kinh tế được kiểm chứng; mốc của VIIRS và DMSP ở hai thang khác nhau, không so với nhau.` : 'Bộ phân lớp kiểm thử hoặc không mang nhãn phương pháp Jenks.';
   const s = data.class_summary;
-  const fractional = s?.method_version === 'viirs_brightness_classes_v3_fractional';
+  const fractional = s?.method_version === 'night_brightness_classes_jenks_v1_fractional';
   const params = new URLSearchParams({province_code:demoSelection.code,nam:demoSelection.year,thang:demoSelection.month});
   if(demoSnapshotId)params.set('expected_snapshot',demoSnapshotId);
   const audit = `<a class="asset-link" href="/api/demo/classes.csv?${params}">Tải CSV lớp sáng</a>`;

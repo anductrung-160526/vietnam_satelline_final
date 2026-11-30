@@ -14,8 +14,14 @@ from shapely.geometry import box, Polygon, mapping, shape
 from backend.data.fractional_area import pixel_intersection_areas, ProvinceAreas, AREA_METHOD
 from backend.data.calculate_ntl import ntl_stats, calculate
 from backend.data.build_light_classes import classify_image, build
+from backend.core import jenks
 from backend.data.build_indices import mo
 from backend.data.repair_monthly import process_year, FILTER
+
+# method.json của lượt Jenks: không có năm tham chiếu, có tên phương pháp và nguồn.
+METHOD_JENKS = dict(method=jenks.METHOD_NAME, source='VIIRS', reference_year=0,
+                    status='empirical_demo')
+
 
 
 def raster(path, values, bands=None, transform=None, crs='EPSG:6933', **tags):
@@ -74,10 +80,10 @@ def test_build_fractional_reuses_raster_and_has_no_percentage_over_100(tmp_path,
     source=tmp_path/'source.tif';classes=tmp_path/'old_classes.tif'
     raster(source,[[2,2,2]])
     polygon=box(500,1000,2500,2000)
-    classify_image(source,classes,[.5,1.5,10,20],2020)
+    classify_image(source,classes,[.5,1.5,10,20],0)
     original=classes.read_bytes()
     method=tmp_path/'method.json'
-    method.write_text(json.dumps(dict(breaks=[.5,1.5,10,20],reference_year=2020,status='empirical_demo')),encoding='utf-8')
+    method.write_text(json.dumps(dict(breaks=[.5,1.5,10,20],**METHOD_JENKS)),encoding='utf-8')
     db=tmp_path/'test.db';con=mo(db)
     from backend.data.load_demo import SCHEMA
     con.executescript(SCHEMA.read_text(encoding='utf-8'))
@@ -91,7 +97,7 @@ def test_build_fractional_reuses_raster_and_has_no_percentage_over_100(tmp_path,
     assert classes.read_bytes()==original
     with sqlite3.connect(db) as con:
         row=con.execute('SELECT valid_area_pct,lit_area_pct,method_version FROM light_class_summary').fetchone()
-        assert row==(100,100,'viirs_brightness_classes_v3_fractional')
+        assert row==(100,100,'night_brightness_classes_jenks_v1_fractional')
 
 
 def year_fixture(tmp_path,empty_raw=False,grid_mismatch=False):
@@ -156,7 +162,7 @@ def prepared_fixture(tmp_path):
           population=100,grdp_price_basis=b,price_base_year=2010 if b=='so_sanh' else '',unit='ty_vnd',
           source='official',is_provisional=0,quality_flags='') for b in ['so_sanh','hien_hanh']])
     method=tmp_path/'method.json'
-    method.write_text(json.dumps(dict(breaks=[.5,1.5,10,20],reference_year=2020,status='empirical_demo')),encoding='utf-8')
+    method.write_text(json.dumps(dict(breaks=[.5,1.5,10,20],**METHOD_JENKS)),encoding='utf-8')
     db=tmp_path/'app.db';connection=mo(db)
     connection.executescript(SCHEMA.read_text(encoding='utf-8'))
     connection.executemany('INSERT INTO demo_asset VALUES(?,?,?,?,?,?,?)',

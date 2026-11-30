@@ -44,13 +44,14 @@ def thresholds(connection,code,year):
     if summary is None or len(rows)!=5:raise ValueError(f'Thiếu phân lớp {code}/{year}.')
     if [r['class_index'] for r in rows]!=list(range(5)):raise ValueError('Mã lớp không đủ 0–4.')
     breaks=[r['lower_bound'] for r in rows[1:]]
+    kind=rows[0]['source']
     from .build_light_classes import validate_breaks
-    validate_breaks(breaks)
+    validate_breaks(breaks,kind)
     if rows[0]['lower_bound']!=0 or rows[-1]['upper_bound'] is not None:raise ValueError('Cận lớp đầu/cuối không đúng.')
     for i in range(4):
         if rows[i]['upper_bound']!=breaks[i]:raise ValueError('Khoảng lớp không liên tục.')
-    return dict(breaks=breaks,method_version=summary['method_version'],reference_year=summary['reference_year'],
-                unit=rows[0]['unit'])
+    return dict(breaks=breaks,source=kind,method_version=summary['method_version'],
+                reference_year=summary['reference_year'],unit=rows[0]['unit'])
 
 
 def build(root,integration_report,db,year_start=2020,year_end=2024,permutations=9999,seed=20261123,
@@ -120,7 +121,7 @@ def build(root,integration_report,db,year_start=2020,year_end=2024,permutations=
             if spec!=thresholds(connection,code,year_end):raise ValueError('Hai năm khác ngưỡng/phiên bản/đơn vị; không so sánh lớp.')
             if reference_spec is not None and spec!=reference_spec:raise ValueError('Các tỉnh không cùng bộ ngưỡng cố định.')
             reference_spec=spec
-            summary,classes,delta,profile=compare_rasters(assets[(code,year_start)],assets[(code,year_end)],code,area_model,spec['breaks'])
+            summary,classes,delta,profile=compare_rasters(assets[(code,year_start)],assets[(code,year_end)],code,area_model,spec['breaks'],spec['source'])
             summary.update(base,thresholds=spec['breaks'],classification_method=spec['method_version'],
                            area_method=AREA_METHOD,source_start=assets[(code,year_start)],source_end=assets[(code,year_end)])
             for transition in summary.pop('transitions'):transitions.append(dict(base,**transition))

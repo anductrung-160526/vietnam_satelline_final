@@ -41,7 +41,9 @@ I dương/âm cho biết kiểu tự tương quan của biến trên trọng s�
 
 ## 2. Miền so sánh và lớp thay đổi
 
-Hai năm phải cùng VIIRS, ngưỡng, năm tham chiếu và phiên bản phân lớp. Các tỉnh cũng phải cùng bộ ngưỡng. Không fit lại P50/P90. Dùng bộ thật đã lưu trong SQLite sau D/F: 0,5; 1,5; 3,0850000381469727; 17,459999084472656 nW/cm²/sr.
+Hai năm phải cùng nguồn ảnh, cùng bộ ngưỡng và cùng phiên bản phân lớp; các tỉnh cũng vậy. Không đặt lại mốc cho từng cặp năm: bộ mốc là bộ Jenks đã lưu trong SQLite sau D/F của chính nguồn đó (xem [PHAN_LOP_SANG_PHAN_D.md](PHAN_LOP_SANG_PHAN_D.md), mục 2). Bộ cũ `0,5 · 1,5 · 3,085 · 17,46` đã bị thay.
+
+Pixel "sáng" trong lớp thay đổi lấy **trực tiếp** từ ngưỡng sáng của nguồn (VIIRS 1,5; DMSP DN 5), không suy từ mã lớp ≥ 2 như trước: mốc Jenks không còn trùng ngưỡng sáng.
 
 Lưới đích là CRS, affine transform, kích thước pixel và extent ảnh năm cuối. Ảnh năm đầu được reproject nearest về đúng lưới đó nếu khác; mask/NaN được truyền như thiếu dữ liệu, không điền 0. Không lấy tổng hay so pixel hai lưới chưa khớp. Nearest giữ giá trị nguồn nhưng có sai số tái lấy mẫu và không tăng độ phân giải thực. File report lưu grid_reprojected và toàn bộ lưới đích.
 

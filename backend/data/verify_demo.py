@@ -201,7 +201,8 @@ def inspect_asset(row,area_model,export_dir,cached=None,processed_path=None):
         if not processed_path:raise ValueError('Lớp sáng thiếu đăng ký ảnh bức xạ nguồn.')
         from .build_light_classes import saved_areas
         with rasterio.open(source) as image:tags=image.tags()
-        checked=saved_areas(source,processed_path,json.loads(tags['THRESHOLDS']),int(tags['REFERENCE_YEAR']),True,weights)
+        checked=saved_areas(source,processed_path,json.loads(tags['THRESHOLDS']),int(tags['REFERENCE_YEAR']),
+                            True,weights,tags.get('KIND',row['source']))
         result['class_areas']=checked['areas']
         result['source_radiance']=file_signature(processed_path)
     return result

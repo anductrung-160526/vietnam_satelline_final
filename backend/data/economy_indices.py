@@ -84,7 +84,7 @@ def image_flags(row, quality):
     if not row['valid_pixels']:
         flags.append('NO_VALID_PIXELS')
     if quality:
-        if fractional and quality.get('method_version') != 'viirs_brightness_classes_v3_fractional':
+        if fractional and quality.get('method_version') != 'night_brightness_classes_jenks_v1_fractional':
             raise ValueError('Cần báo cáo D v3 fractional cùng phương pháp diện tích; không ghép báo cáo v2 cũ.')
         if int(quality['valid_pixels']) != row['valid_pixels']:
             raise ValueError('Số pixel hợp lệ của ảnh tính lại khác báo cáo D; kiểm tra đúng phiên bản ảnh.')

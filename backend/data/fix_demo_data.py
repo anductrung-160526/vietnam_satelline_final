@@ -12,7 +12,7 @@ from .repair_monthly import repair
 from .fractional_area import load_area_model
 from .load_demo import load, backup_database
 from .build_light_classes import build
-from .build_light_classes import validate_breaks
+from .build_light_classes import validate_method
 from .calculate_ntl import calculate, read_manifest, write_tables
 from .economy_indices import read_prices, read_image_quality
 
@@ -22,9 +22,7 @@ def fix(root, prepared, db, method_file, output=None, area_model=None, publish=F
     if not db.is_file():
         raise ValueError('Cần database app đã nạp phần A/B; không tự tạo kho rỗng để sửa.')
     method = json.loads(Path(method_file).read_text(encoding='utf-8'))
-    validate_breaks(method['breaks'])
-    if method.get('reference_year') != 2020 or method.get('status') != 'empirical_demo':
-        raise ValueError('Cần method.json snapshot tham chiếu 2020 đã được chọn.')
+    validate_method(method, method.get('source', 'VIIRS'))
     prices = read_prices(prepared/'grdp_all_prices.csv')
     output = Path(output).resolve() if output else root/'_demo_fix'/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     if not output.is_relative_to(root):

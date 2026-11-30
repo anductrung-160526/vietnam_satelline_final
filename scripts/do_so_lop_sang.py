@@ -43,6 +43,8 @@ import numpy as np
 GOC = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GOC))
 
+from backend.core.jenks import fisher_jenks_moi_k
+
 
 def nap_bo_so_sanh():
     """Dùng lại phần đọc ảnh của so_sanh_nguong_phan_lop.py, không viết bản thứ hai."""
@@ -53,49 +55,14 @@ def nap_bo_so_sanh():
     return mod
 
 
-def jenks_moi_k(tam, dem, k_max):
-    """Một lượt quy hoạch động cho ra SSE tối ưu của MỌI k từ 1 đến k_max.
-
-    Bảng chi_phi[lop, n] chính là SSE tối ưu khi chia thành `lop` nhóm, nên không
-    phải chạy lại từ đầu cho từng k. Vector hoá theo i để chạy được với 512 bin.
-    """
-    n = len(tam)
-    w = np.concatenate([[0.0], np.cumsum(dem)])
-    s = np.concatenate([[0.0], np.cumsum(dem * tam)])
-    s2 = np.concatenate([[0.0], np.cumsum(dem * tam * tam)])
-
-    def sse_den(j):                       # sai lệch của bin i..j-1, với mọi i < j
-        i = np.arange(j)
-        n_ = w[j] - w[i]
-        with np.errstate(divide='ignore', invalid='ignore'):
-            gia = s2[j] - s2[i] - np.where(n_ > 0, (s[j] - s[i]) ** 2 / n_, 0.0)
-        return np.maximum(gia, 0.0)
-
-    chi_phi = np.full((k_max + 1, n + 1), np.inf)
-    cat = np.zeros((k_max + 1, n + 1), dtype=int)
-    chi_phi[0, 0] = 0.0
-    for lop in range(1, k_max + 1):
-        for j in range(lop, n + 1):
-            gia = chi_phi[lop - 1, :j] + sse_den(j)
-            i = int(np.argmin(gia))
-            chi_phi[lop, j] = gia[i]
-            cat[lop, j] = i
-    sse = {k: float(chi_phi[k, n]) for k in range(1, k_max + 1)}
+def duong_gvf(tam, dem, k_max):
+    """GVF theo k, dùng chính bộ Fisher-Jenks của backend/core/jenks.py."""
+    sse, chi_so_cat = fisher_jenks_moi_k(tam, dem, k_max)
+    goc = sse[1] or 1.0
 
     def moc(k):
-        ranh, j = [], n
-        for lop in range(k, 1, -1):
-            i = cat[lop, j]
-            ranh.append(float((tam[i - 1] + tam[i]) / 2))
-            j = i
-        return sorted(ranh)
+        return [float((tam[i - 1] + tam[i]) / 2) for i in chi_so_cat(k)]
 
-    return sse, moc
-
-
-def duong_gvf(tam, dem, k_max):
-    sse, moc = jenks_moi_k(tam, dem, k_max)
-    goc = sse[1] or 1.0
     return {k: 1 - sse[k] / goc for k in sse}, moc
 
 
@@ -188,10 +155,12 @@ def main():
         print('     của đối chứng có cụm. Cân nhắc đổi số lớp — nhưng xem chi phí trước:')
         print('     đổi SỐ LỚP là sửa schema, không phải sửa tham số.')
 
-    print(f'\n=== MỐC TỐI ƯU Ở k = 5 (để đối chiếu với bộ đang dùng) ===')
-    print('  ' + ' · '.join(f'{np.exp(v):.2f}' for v in moc_that(5)))
-    print('  Đây là 4 mốc Jenks trên TOÀN BỘ pixel sáng, không ép giữ 0,5 và 1,5.')
-    print('  Khác bộ đang chạy là chuyện bình thường: bộ kia giữ hai mốc vật lý.')
+    print('\n=== MỐC Ở k = 4 TRÊN THANG LOG (chỉ để xem thử) ===')
+    print('  ' + ' · '.join(f'{np.exp(v):.2f}' for v in moc_that(4)))
+    print('  KHÔNG phải bộ mốc của dự án. Bộ đang chạy là Jenks k=4 trên giá trị')
+    print('  TUYẾN TÍNH của ẢNH TRUNG BÌNH toàn giai đoạn (Li, Chen & Ma 2024), còn')
+    print('  script này chạy trên log pixel sáng của MỘT năm. Khác nhau là đương nhiên;')
+    print('  đặt mốc thật thì chạy build_light_classes, không lấy số ở đây.')
 
 
 if __name__ == '__main__':

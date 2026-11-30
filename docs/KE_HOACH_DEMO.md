@@ -129,10 +129,11 @@ Tiến độ và lệnh chạy trên máy demo: [CHUAN_BI_DEMO_PHAN_A.md](CHUAN_
 
 Đã triển khai và kiểm tra code/API/giao diện bằng ảnh biết trước. Lệnh chạy và ý nghĩa báo cáo: [PHAN_LOP_SANG_PHAN_D.md](PHAN_LOP_SANG_PHAN_D.md). Các dấu dưới đây là tiến độ thực hiện chức năng, chưa phải nghiệm thu 4.095 ảnh thật trên Windows.
 
-- [x] Chốt quy tắc năm khoảng cho demo: 0,5; 1,5; P50/P90 pixel sáng năm 2020. Giá trị thật P50/P90 phải lấy từ method.json; không dùng mốc ảnh kiểm thử.
+- [x] Chốt quy tắc năm khoảng: lớp 0 là ngưỡng không sáng của nguồn (VIIRS < 0,5; DMSP DN 0), ba mốc trên do Jenks Natural Breaks k=4 đặt trên ảnh trung bình toàn giai đoạn, theo Li, Chen & Ma (2024). Hai bộ mốc riêng cho VIIRS và DMSP.
+- [ ] Lấy ba mốc Jenks thật cho từng nguồn từ `method.json` trên máy có dữ liệu; không dùng mốc ảnh kiểm thử.
 - [x] Phân biệt tối thực sự với dưới ngưỡng nền; ghi rõ chưa suy diễn lớp bức xạ thành mức kinh tế/loại đất.
 - [x] Mỗi pixel hợp lệ thuộc đúng một khoảng; bằng ngưỡng thuộc lớp cao hơn; kiểm chứng lại từ bức xạ nguồn.
-- [x] Giữ ngưỡng cố định qua các năm/tháng VIIRS; không fit lại theo max từng ảnh.
+- [x] Giữ ngưỡng cố định qua mọi năm/tháng của cùng một nguồn; không fit lại theo từng năm hay theo max từng ảnh.
 - [x] Không dùng 600/6.000 làm giới hạn mặc định; cận trên lớp rất sáng không hữu hạn.
 - [x] Tính diện tích từng lớp theo lưới/vĩ độ; không dùng 0,25 km²/pixel cố định.
 - [x] Tính và lưu tỷ lệ từng lớp trên diện tích tự nhiên, diện tích hợp lệ và độ phủ; thiếu mẫu số thì để trống tỷ lệ và báo cờ.

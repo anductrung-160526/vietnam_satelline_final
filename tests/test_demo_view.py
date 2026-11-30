@@ -14,6 +14,12 @@ from backend.api.main import app
 from backend.data.build_indices import mo
 from backend.data.load_demo import load, SCHEMA
 from backend.data.build_light_classes import classify_image, choose_thresholds
+from backend.core import jenks
+
+# method.json của lượt Jenks: không có năm tham chiếu, có tên phương pháp và nguồn.
+METHOD_JENKS = dict(method=jenks.METHOD_NAME, source='VIIRS', reference_year=0,
+                    status='empirical_demo')
+
 
 
 @pytest.fixture
@@ -81,9 +87,15 @@ def test_class_area_threshold_edges_and_nodata(tmp_path):
         assert image.read(1).tolist()==[[0,1,2,3,4,255]]
         assert image.nodata==255
     assets=[dict(province_code='01',year=2020,month=0,path=str(source))]
-    breaks,n=choose_thresholds(assets,2020,{'01'})
-    assert breaks[:2]==[.5,1.5] and breaks[2:]==pytest.approx([10,18]) and n==3
-    with pytest.raises(ValueError,match='mỗi tỉnh'):choose_thresholds(assets,2020,{'01','27'})
+    breaks,detail=choose_thresholds(assets,'VIIRS',bins=2048,expected_codes={'01'})
+    # Bốn giá trị sáng (0,5 · 1,5 · 10 · 20) tách thành bốn lớp, mốc đầu là ngưỡng nền.
+    assert breaks[0]==.5 and len(breaks)==4 and all(a<b for a,b in zip(breaks,breaks[1:]))
+    assert detail['pixels']==4 and detail['mean_period_years']==[2020]
+    assert detail['mean_period_complete'] is False and detail['source']=='VIIRS'
+    # VIIRS 2013 KHÔNG vào ảnh trung bình, nên tập năm rỗng.
+    with pytest.raises(ValueError,match='Không có ảnh VIIRS theo năm'):
+        choose_thresholds([dict(province_code='01',year=2013,month=0,path=str(source))],'VIIRS')
+
 
 
 def test_loader_both_prices_backup_and_cog_preserved(database,tmp_path):
@@ -124,9 +136,9 @@ def test_resume_classes_after_windows_schema_error(database, tmp_path, monkeypat
     directory.mkdir(parents=True)
     breaks = [.5, 1.5, 10., 20.]
     (directory/'method.json').write_text(json.dumps(dict(
-        breaks=breaks, reference_year=2020, status='empirical_demo')), encoding='utf-8')
+        breaks=breaks, **METHOD_JENKS)), encoding='utf-8')
     target = directory/'01_VIIRS_2024_00_classes.tif'
-    expected = classify_image(source, target, breaks, 2020)
+    expected = classify_image(source, target, breaks, 0)
     before = target.read_bytes()
     with sqlite3.connect(database) as con:
         con.execute('INSERT INTO demo_asset VALUES(?,?,?,?,?,?,?)',
@@ -167,7 +179,7 @@ def test_resume_classes_after_windows_schema_error(database, tmp_path, monkeypat
     assert float(records[0]['class_area_km2']) == 1
     assert client.get('/api/demo/classes.csv?province_code=01&nam=2023').status_code == 404
     (directory/'method.json').write_text(json.dumps(dict(
-        breaks=[.5, 1.5, 11., 20.], reference_year=2020, status='empirical_demo')), encoding='utf-8')
+        breaks=[.5, 1.5, 11., 20.], **METHOD_JENKS)), encoding='utf-8')
     with pytest.raises(ValueError, match='không khớp'):
         module.build(tmp_path, database, resume_dir=directory)
     with sqlite3.connect(database) as con:
@@ -225,8 +237,8 @@ def test_class_summary_missing_empty_and_coverage_above_100(database, tmp_path, 
     directory = tmp_path/'cog/light_classes/test'
     directory.mkdir(parents=True)
     (directory/'method.json').write_text(json.dumps(dict(
-        breaks=[.5, 1.5, 10, 20], reference_year=2020, status='empirical_demo')), encoding='utf-8')
-    classify_image(source, directory/'01_VIIRS_2024_00_classes.tif', [.5, 1.5, 10, 20], 2020)
+        breaks=[.5, 1.5, 10, 20], **METHOD_JENKS)), encoding='utf-8')
+    classify_image(source, directory/'01_VIIRS_2024_00_classes.tif', [.5, 1.5, 10, 20], 0)
     with sqlite3.connect(database) as con:
         con.execute('INSERT INTO demo_asset VALUES(?,?,?,?,?,?,?)',
                     ('01', 2024, 0, 'processed', str(source), 'VIIRS', '[]'))

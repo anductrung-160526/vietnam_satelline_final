@@ -10,8 +10,16 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
   ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
-- 172 test pass.
+- 182 test pass (thêm `tests/test_jenks.py`).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
+
+## Vừa xong (30/11)
+
+**Phân lớp sáng chuyển sang Jenks Natural Breaks** theo Li, Chen & Ma (2024):
+`backend/core/jenks.py` (mới), `build_light_classes.py` (có `--source VIIRS|DMSP`),
+`spatial_analysis.py` (pixel sáng lấy từ ngưỡng sáng, không từ mã lớp). Phân vị đã
+bị xoá khỏi mã phân lớp. Tên lớp mới: Không sáng / Sáng yếu / Sáng trung bình /
+Sáng mạnh / Sáng cực mạnh. Silhouette không tồn tại trong repo nên không có gì để xoá.
 
 ## Việc đang làm
 
@@ -26,7 +34,8 @@ Theo thứ tự này, vì bước sau phụ thuộc bước trước:
 
 ```
 python -m backend.data.build_indices --root E:\SatelliteData       # SCHEMA_VERSION=10, dựng lại DB
-python -m backend.data.build_light_classes --root E:\SatelliteData --fractional-area
+python -m backend.data.build_light_classes --root E:\SatelliteData --source VIIRS --fractional-area
+python -m backend.data.build_light_classes --root E:\SatelliteData --source DMSP --fractional-area
 python -m backend.data.build_cogs --root E:\SatelliteData --kinds VIIRS DMSP
 python -m backend.data.build_monthly_cogs --root E:\SatelliteData
 ```
@@ -35,8 +44,12 @@ Lý do từng bước:
 - `build_indices`: `SCHEMA_VERSION` lên 10 (thêm `grdp_so_sanh`, `grdp_hien_hanh`),
   cơ sở dữ liệu cũ không dùng được. **Chạy trước `build_cogs`**, nếu không sổ ảnh
   COG bị xoá theo.
-- `build_light_classes`: ngày 25/11 đã revert bộ ngưỡng về `[0,5 · 1,5 · P50 · P90]`.
-  Ảnh phân lớp cũ mang thẻ `THRESHOLDS` khác nên bị `saved_areas` từ chối.
+- `build_light_classes`: ngày 30/11 bộ mốc đã chuyển sang **Jenks Natural Breaks k=4**
+  trên ảnh trung bình toàn giai đoạn (Li, Chen & Ma 2024), tính RIÊNG cho VIIRS và
+  cho DMSP — nên phải chạy **hai lần**, mỗi lần một `--source`. Ảnh phân lớp cũ và
+  mọi `method.json` kiểu `[0,5 · 1,5 · P50 · P90]` bị từ chối, không resume được.
+  **Chưa có bộ mốc thật nào** cho tới khi chạy trên máy có dữ liệu; cần gửi lại
+  `method.json` + `validation_report.json` của cả hai nguồn.
 - Hai lệnh COG: bảng `cog_image` và `source_image` **đang rỗng**, nghĩa là bản đồ đêm
   không có ảnh nền ở bất kỳ mốc nào. Đây là thứ dễ mất điểm nhất khi trình bày.
 
@@ -49,8 +62,9 @@ Lý do từng bước:
    - `obs_status` — xoá là mất toàn bộ cờ chất lượng IMF
    - `tnl` bị xoá nhưng `tnl_ma3`, `tnl_mom_growth_pct` được giữ, mà hai cái sau tính
      từ `tnl`
-2. **Ngưỡng phân lớp**: giữ P50/P90 hay chuyển Jenks. Jenks hơn 10 % SSE, chủ yếu
-   được ở chỗ dễ trích dẫn. Số đo thật: `docs/` chưa ghi, xem lịch sử commit 25/11.
+2. ~~**Ngưỡng phân lớp**: giữ P50/P90 hay chuyển Jenks.~~ **ĐÃ QUYẾT 30/11: chuyển
+   Jenks** theo Li, Chen & Ma (2024), hai bộ mốc riêng VIIRS/DMSP. Phân vị đã bị xoá
+   khỏi mã. Xem `docs/PHAN_LOP_SANG_PHAN_D.md` mục 2.
 3. **Ảnh ngày trong CLAUDE.md**: phạm vi đã thu về chỉ còn kinh tế đêm từ 16/11,
    nhưng các mục Landsat/Sentinel-2/lớp phủ trong CLAUDE.md chưa sửa theo.
 
@@ -58,8 +72,8 @@ Lý do từng bước:
 
 | Lệnh | Trả lời câu gì |
 |---|---|
-| `python scripts\do_so_lop_sang.py` | dữ liệu đỡ được mấy lớp sáng, hay 5 chỉ là quy ước |
-| `python scripts\so_sanh_nguong_phan_lop.py` | ba cách chọn ngưỡng khác nhau ra sao (đã chạy 25/11) |
+| `python scripts\do_so_lop_sang.py` | dữ liệu đỡ được mấy lớp sáng (chạy 30/11: GVF giảm đều, KHÔNG có số lớp tự nhiên → 4 lớp là quy ước) |
+| `python scripts\so_sanh_nguong_phan_lop.py` | k-means so với Jenks trên log, chỉ để đối chứng; không đặt mốc cho dự án |
 | `python scripts\cot_rong.py` | cột nào toàn NULL, bảng nào rỗng |
 | `python scripts\doi_chieu_tu_dien.py` | bốn tầng có khớp từ điển không |
 

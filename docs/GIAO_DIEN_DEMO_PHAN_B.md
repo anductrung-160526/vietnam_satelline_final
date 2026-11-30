@@ -67,32 +67,35 @@ Get-ChildItem "E:\SatelliteData\_demo_preparation" -Filter grdp_all_prices.csv -
 - In bốn mốc số thực tế, đường dẫn `method.json` và số ảnh đã phân lớp.
 - Xuất COG lớp sáng vào `<root>/cog/light_classes/<thời điểm>/`; không sửa ảnh bức xạ gốc.
 - Nạp diện tích từng lớp và đường dẫn COG vào database. Chỉ cập nhật sau khi cả lượt tạo ảnh thành công.
-- Nếu phân bố tham chiếu không tạo được các mốc tăng nghiêm ngặt, dừng để rà soát, không tự tạo số cho đủ năm lớp.
+- Nếu Jenks không tạo được các mốc tăng nghiêm ngặt, dừng để rà soát, không tự nới mốc cho đủ năm lớp.
 
 ## 3. Căn cứ của năm mức sáng
 
 Đây là **phân loại bức xạ thực nghiệm cho demo**, không phải chuẩn phân loại hoạt động kinh tế, đất đô thị hoặc mức sống. Không khẳng định các tài liệu tham khảo quy định chính xác năm khoảng này cho Việt Nam.
 
-Đơn vị: nW/cm²/sr, chỉ áp dụng VIIRS. Không dùng chung ngưỡng với DN của DMSP.
+Hai bộ mốc riêng: **VIIRS** tính bằng nW/cm²/sr (2014–2025), **DMSP** tính bằng DN (2004–2013). Không dùng chung mốc giữa hai nguồn.
 
-Gọi `q50`, `q90` là phân vị 50% và 90% của **các pixel sáng r ≥ 1,5** trong toàn bộ 63 ảnh VIIRS năm 2020:
+Ba mốc trên do **Jenks Natural Breaks k = 4** đặt trên **ảnh trung bình toàn giai đoạn**, theo Li, T., Chen, H., & Ma, C. (2024). China's urbanisation evolution and metropolitan area expansion, based on the Prolonged Artificial Nighttime-light Dataset (PANDA, 1984–2020). *International Journal of Digital Earth*, 17(1), 2347448. doi:[10.1080/17538947.2024.2347448](https://doi.org/10.1080/17538947.2024.2347448). Mốc đầu là cận dưới lớp 1 (VIIRS 0,5; DMSP DN 1).
 
-| Mức | Khoảng bức xạ | Căn cứ |
+| Mức | Khoảng | Căn cứ |
 |---|---|---|
-| Tối / dưới ngưỡng nền | 0 ≤ r < 0,5 | Ngưỡng nền đang được chốt trong dự án; không khẳng định pixel này tối tuyệt đối |
-| Sáng yếu | 0,5 ≤ r < 1,5 | Khoảng từ ngưỡng nền dự án đến ngưỡng sáng của Task 3 |
-| Sáng vừa | 1,5 ≤ r < q50 | Nửa dưới của phân bố pixel sáng năm tham chiếu |
-| Sáng mạnh | q50 ≤ r < q90 | Từ trung vị đến phân vị 90 của phân bố sáng tham chiếu |
-| Rất sáng | r ≥ q90 | Nhóm 10% sáng nhất trong phân bố pixel sáng tham chiếu, không phải 10% diện tích tỉnh |
+| Không sáng | VIIRS r < 0,5 · DMSP DN = 0 | Trạng thái "Without NTL" của bài báo; ngưỡng nền của dự án, không khẳng định pixel tối tuyệt đối |
+| Sáng yếu | mốc₁ ≤ v < j1 | Lớp Low của bài báo |
+| Sáng trung bình | j1 ≤ v < j2 | Lớp Medium |
+| Sáng mạnh | j2 ≤ v < j3 | Lớp High |
+| Sáng cực mạnh | v ≥ j3 | Lớp Extremely-high; cận trên không hữu hạn |
 
-Lựa chọn P50/P90 là quy ước thống kê minh bạch của bản demo, không phải ngưỡng vật lý được một nghiên cứu xác nhận. Chúng tạo nhóm trung tâm và đuôi sáng mạnh, có thể tính lại từ chính bộ dữ liệu. Trước khi dùng cho nghiên cứu chính thức cần xem phân bố, bản đồ và độ nhạy với lựa chọn phân vị.
+Bốn lớp sáng là **quy ước của bài báo có đối chiếu ngoài**, không phải cấu trúc tự nhiên của dữ liệu: `scripts/do_so_lop_sang.py` ngày 30/11 cho thấy GVF giảm đều theo k, không sụp ở đâu, nên dữ liệu không có số lớp tự nhiên. Không gán lớp với mức kinh tế hay mức sống.
 
-- Mốc 0,5: quy tắc loại nền đã có trong `CLAUDE.md` và `calculate_ntl.py` của dự án.
-- Mốc 1,5: ngưỡng pixel sáng trong notebook Task 3 người dùng cung cấp.
-- q50/q90 phải được tính trên máy chứa ảnh thật; không dùng số từ ảnh mẫu kiểm thử thay thế.
-- Dùng mọi pixel sáng hợp lệ của năm tham chiếu, tính phân vị tuyến tính theo số pixel; chưa phải phân vị có trọng số diện tích. Pixel giao hai tỉnh có thể xuất hiện trong cả hai ảnh.
+- Mốc nền 0,5 (VIIRS): quy tắc loại nền đã có trong `CLAUDE.md` và `calculate_ntl.py`.
+- DMSP lấy DN 0 là lớp 0 vì `stable_lights` của NOAA đã loại nền; trừ nữa là trừ hai lần.
+- Ngưỡng sáng 1,5 (VIIRS) và DN 5 (DMSP) **không** còn là mốc phân lớp; chúng chỉ quyết định `lit_pixels`, `lit_area_km2` và giữ nguyên.
+- Ba mốc Jenks phải được tính trên máy chứa ảnh thật; không dùng số từ ảnh mẫu kiểm thử thay thế.
+- Jenks lấy theo **số pixel**, không theo trọng số diện tích. Pixel giao hai tỉnh có thể xuất hiện trong cả hai ảnh.
+- Mốc DMSP đi qua mốc đổi vệ tinh F16→F18 năm 2010 **chưa hiệu chỉnh**; ảnh trung bình 2004–2013 trộn hai vệ tinh.
+- Không so mốc của dự án với 4/16/37 của bài báo: bài dùng PANDA đã hài hoà, dự án không có thang chung.
 - Các mốc được giữ nguyên giữa các năm và các tháng để thay đổi màu phản ánh thay đổi bức xạ, không phải thay đổi bộ chia mỗi năm.
-- NoData được gán 255, không xếp vào lớp tối; biên bằng ngưỡng thuộc lớp cao hơn.
+- NoData được gán 255, không xếp vào lớp "Không sáng"; biên bằng mốc thuộc lớp cao hơn.
 - Diện tích lớp là tổng diện tích pixel hợp lệ, có điều chỉnh theo vĩ độ ở EPSG:4326; pixel giao biên được tính cả pixel theo quy tắc phần A.
 - Tổng diện tích năm lớp bằng diện tích pixel có dữ liệu, không ép bằng diện tích tự nhiên tỉnh khi thiếu quan sát.
 
