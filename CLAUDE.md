@@ -1,5 +1,9 @@
 # Quy tắc dự án (bắt buộc, áp dụng cho mọi phiên làm việc)
 
+> **ĐỌC `docs/TINH_TRANG.md` TRƯỚC.** Tệp đó ngắn, nói đang làm gì, còn treo gì, và
+> lệnh nào phải chạy lại. Tệp CLAUDE.md này là quy tắc bền; tình trạng thì đổi hằng
+> tuần. Sửa gì xong nhớ cập nhật `docs/TINH_TRANG.md`.
+
 > **Nhánh `night-app` — ứng dụng và tính lại chỉ số từ ảnh tỉnh đã lọc.**
 > Theo yêu cầu bổ sung, `backend/data/calculate_ntl.py` tính CSV khi chạy tay;
 > API vẫn chỉ đọc. Xem `docs/NIGHT_DATA_DICTIONARY.md`. Luồng tải ảnh và bộ xử lý

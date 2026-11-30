@@ -1,0 +1,84 @@
+# Tình trạng dự án — cập nhật 30/11/2026
+
+Tệp này cố ý NGẮN. Nó để một phiên làm việc mới đọc trong vài giây rồi bắt tay ngay,
+không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
+
+**Ai sửa gì cũng cập nhật tệp này.** Lỗi thời là nó phản tác dụng.
+
+## Đang ở đâu
+
+- Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
+  ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
+- Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
+- 172 test pass.
+- Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
+
+## Việc đang làm
+
+**Xuất ảnh đêm lên Google Drive cho cô** — yêu cầu ngày 29/11.
+Giai đoạn 2004–2025, có cả DMSP. Drive của người dùng còn 300 GB.
+Hướng dẫn: `docs/XUAT_ANH_DEM_RA_DRIVE.md`. Bước tiếp theo là chạy `--kiem-ke`
+rồi đọc ba dòng: số tệp toàn quốc, bảng theo năm, số tỉnh có ảnh.
+
+## Phải chạy lại trên máy có dữ liệu
+
+Theo thứ tự này, vì bước sau phụ thuộc bước trước:
+
+```
+python -m backend.data.build_indices --root E:\SatelliteData       # SCHEMA_VERSION=10, dựng lại DB
+python -m backend.data.build_light_classes --root E:\SatelliteData --fractional-area
+python -m backend.data.build_cogs --root E:\SatelliteData --kinds VIIRS DMSP
+python -m backend.data.build_monthly_cogs --root E:\SatelliteData
+```
+
+Lý do từng bước:
+- `build_indices`: `SCHEMA_VERSION` lên 10 (thêm `grdp_so_sanh`, `grdp_hien_hanh`),
+  cơ sở dữ liệu cũ không dùng được. **Chạy trước `build_cogs`**, nếu không sổ ảnh
+  COG bị xoá theo.
+- `build_light_classes`: ngày 25/11 đã revert bộ ngưỡng về `[0,5 · 1,5 · P50 · P90]`.
+  Ảnh phân lớp cũ mang thẻ `THRESHOLDS` khác nên bị `saved_areas` từ chối.
+- Hai lệnh COG: bảng `cog_image` và `source_image` **đang rỗng**, nghĩa là bản đồ đêm
+  không có ảnh nền ở bất kỳ mốc nào. Đây là thứ dễ mất điểm nhất khi trình bày.
+
+## Chờ quyết định — chưa làm vì đụng thứ đã chốt với cô
+
+1. **Bốn mâu thuẫn trong danh sách xoá trường** (`docs/LOC_TRUONG_PROCESSED.md`):
+   - `sol_cal` nằm trong nhóm bị xoá, nhưng CLAUDE.md chốt CÓ hiệu chỉnh DMSP→VIIRS
+   - nhóm Mẫu hồi quy (`alpha`, `beta`, `r2`, `n`, `theo_tinh`) — xoá là mất hệ số β,
+     thứ cô dặn đích danh
+   - `obs_status` — xoá là mất toàn bộ cờ chất lượng IMF
+   - `tnl` bị xoá nhưng `tnl_ma3`, `tnl_mom_growth_pct` được giữ, mà hai cái sau tính
+     từ `tnl`
+2. **Ngưỡng phân lớp**: giữ P50/P90 hay chuyển Jenks. Jenks hơn 10 % SSE, chủ yếu
+   được ở chỗ dễ trích dẫn. Số đo thật: `docs/` chưa ghi, xem lịch sử commit 25/11.
+3. **Ảnh ngày trong CLAUDE.md**: phạm vi đã thu về chỉ còn kinh tế đêm từ 16/11,
+   nhưng các mục Landsat/Sentinel-2/lớp phủ trong CLAUDE.md chưa sửa theo.
+
+## Đo chưa chạy — script viết xong, chờ dữ liệu thật
+
+| Lệnh | Trả lời câu gì |
+|---|---|
+| `python scripts\do_so_lop_sang.py` | dữ liệu đỡ được mấy lớp sáng, hay 5 chỉ là quy ước |
+| `python scripts\so_sanh_nguong_phan_lop.py` | ba cách chọn ngưỡng khác nhau ra sao (đã chạy 25/11) |
+| `python scripts\cot_rong.py` | cột nào toàn NULL, bảng nào rỗng |
+| `python scripts\doi_chieu_tu_dien.py` | bốn tầng có khớp từ điển không |
+
+## Cảnh báo còn hiệu lực
+
+- **Mạch dữ liệu giả lập đã bị gỡ hết** (23/11). Nếu cơ sở dữ liệu còn dòng
+  `GIA_LAP` thì **không còn cảnh báo đỏ nào** báo đó là số bịa.
+- **Thư mục dự án nằm trong OneDrive.** `vngis.db` bị đồng bộ trong lúc ghi, dễ lỗi
+  khoá tệp. Gặp `database is locked` thì tạm dừng OneDrive.
+- **Mốc 2010 (DMSP F16→F18) chưa hiệu chỉnh và không thể hiệu chỉnh** bằng bộ dữ
+  liệu này. Mọi so sánh bắc qua 2010 không hợp lệ, kể cả trên cột `_cal`.
+
+## Tra ở đâu
+
+| Cần gì | Đọc tệp nào |
+|---|---|
+| Quy tắc bắt buộc, quyết định đã chốt | `CLAUDE.md` |
+| Định nghĩa từng trường dữ liệu | `docs/NIGHT_DATA_DICTIONARY.md` |
+| Ý nghĩa chỉ số kinh tế đêm, công thức | `docs/CHI_SO_KINH_TE_DEM.md` |
+| Đặc tả ba màn hình | `docs/DAC_TA_MAN_HINH.md` |
+| Trường nào thừa, nên bỏ gì | `docs/LOC_TRUONG_PROCESSED.md` |
+| Xuất ảnh lên Drive | `docs/XUAT_ANH_DEM_RA_DRIVE.md` |
