@@ -115,22 +115,28 @@ def gvf(tam, dem, k):
     return 1.0 - sse[k] / goc if goc > 0 else 0.0
 
 
-def histogram(values, source, bins=None):
+def histogram(values, source, bins=None, scale='linear'):
     """Histogram có trọng số của các pixel SẼ vào Jenks (đã bỏ lớp 0 và NoData).
 
     DMSP: DN là số nguyên nên đếm theo từng giá trị DN, không gộp bin -> Jenks
     chạy trên phân bố đầy đủ, kết quả chính xác tuyệt đối.
     VIIRS: bin tuyến tính mịn từ ngưỡng nền tới giá trị lớn nhất.
 
+    `scale='log'` ĐI LỆCH khỏi bài báo: bin đều trên log(giá trị). Chỉ dùng khi thang
+    tuyến tính không chia được dữ liệu, và phải khai báo rõ trong báo cáo. Bài chạy
+    tuyến tính được vì PANDA là DN bị chặn 0-63; bức xạ VIIRS không chặn trên.
+
     Trả (tam, dem, meta) với meta ghi kiểu bin, số bin, độ rộng bin và cạnh bin.
     """
+    if scale not in ('linear', 'log'):
+        raise ValueError("scale phải là 'linear' (như bài báo) hoặc 'log'.")
     info = spec(source)
     values = np.asarray(values, dtype='float64').ravel()
     values = values[np.isfinite(values)]
     values = values[values >= info['floor']]
     if values.size == 0:
         raise ValueError(f'Không có pixel nào >= ngưỡng lớp 0 của {source}; không khớp mốc từ tập rỗng.')
-    if info['bin_mode'] == 'integer':
+    if info['bin_mode'] == 'integer' and scale == 'linear':
         nguyen = np.rint(values).astype('int64')
         if np.any(np.abs(values - nguyen) > 1e-6):
             raise ValueError('Ảnh DMSP phải là DN nguyên; giá trị thực không dùng bin nguyên.')
@@ -143,6 +149,18 @@ def histogram(values, source, bins=None):
     so_bin = int(bins or info['bins'])
     if so_bin < 2:
         raise ValueError('Cần ít nhất 2 bin.')
+    if scale == 'log':
+        x = np.log(values)
+        lo, hi = float(np.log(info['floor'])), float(x.max())
+        if not hi > lo:
+            raise ValueError('Giá trị lớn nhất không vượt ngưỡng nền; phân bố suy biến.')
+        dem_day, canh = np.histogram(x, bins=so_bin, range=(lo, hi))
+        tam = (canh[:-1] + canh[1:]) / 2
+        giu = dem_day > 0
+        meta = dict(bin_mode='log', bins=so_bin, bin_width=float(canh[1] - canh[0]),
+                    bin_edges_from=lo, bin_edges_to=hi, scale='log',
+                    exact='bin đều trên log(giá trị); mốc quy về đơn vị gốc bằng exp')
+        return tam[giu], dem_day[giu].astype('float64'), (meta | dict(canh=canh))
     lo, hi = float(info['floor']), float(values.max())
     if not hi > lo:
         raise ValueError('Giá trị lớn nhất không vượt ngưỡng nền; phân bố suy biến.')
@@ -150,7 +168,7 @@ def histogram(values, source, bins=None):
     tam = (canh[:-1] + canh[1:]) / 2
     giu = dem_day > 0
     meta = dict(bin_mode='linear', bins=so_bin, bin_width=float(canh[1] - canh[0]),
-                bin_edges_from=lo, bin_edges_to=hi,
+                bin_edges_from=lo, bin_edges_to=hi, scale='linear',
                 exact='mốc làm tròn về cạnh bin; sai số tối đa một độ rộng bin')
     return tam[giu], dem_day[giu].astype('float64'), (meta | dict(canh=canh))
 
@@ -164,6 +182,13 @@ def _moc_tu_bin(tam, chi_so, meta):
     """
     if meta['bin_mode'] == 'integer_dn':
         return [float(tam[i]) for i in chi_so]
+    if meta['bin_mode'] == 'log':
+        # Mốc đặt ở cạnh bin trên thang log rồi quy về đơn vị gốc: mã lớp vẫn so
+        # với bức xạ gốc, không ai phải lấy log khi phân lớp ảnh.
+        canh = meta['canh']
+        lo, rong = float(canh[0]), float(meta['bin_width'])
+        return [float(np.exp(lo + round(((tam[i - 1] + tam[i]) / 2 - lo) / rong) * rong))
+                for i in chi_so]
     canh = meta['canh']
     lo, rong = float(canh[0]), float(meta['bin_width'])
     moc = []
@@ -184,16 +209,16 @@ def breaks_from_histogram(tam, dem, source, meta):
                          'hoặc bin quá thô; không tự nới mốc để đủ bốn lớp.')
     validate_breaks(breaks, source)
     goc = sse[1]
-    chi_tiet = dict(breaks=breaks, sse=sse[SO_LOP_SANG],
+    chi_tiet = dict(breaks=breaks, sse=sse[SO_LOP_SANG], jenks_scale=meta.get('scale', 'linear'),
                     gvf=(1.0 - sse[SO_LOP_SANG] / goc) if goc > 0 else 0.0,
                     pixels=int(dem.sum()), bins_used=int(len(tam)),
                     **{k: v for k, v in meta.items() if k != 'canh'})
     return breaks, chi_tiet
 
 
-def breaks_from_values(values, source, bins=None):
+def breaks_from_values(values, source, bins=None, scale='linear'):
     """Bộ bốn mốc từ giá trị pixel của ảnh trung bình toàn giai đoạn."""
-    tam, dem, meta = histogram(values, source, bins)
+    tam, dem, meta = histogram(values, source, bins, scale)
     return breaks_from_histogram(tam, dem, source, meta)
 
 

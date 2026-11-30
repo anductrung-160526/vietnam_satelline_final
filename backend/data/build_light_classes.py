@@ -119,10 +119,10 @@ def mean_period_image(assets, source, expected_codes=None):
     return np.concatenate(samples), meta
 
 
-def choose_thresholds(assets, source='VIIRS', bins=None, expected_codes=None):
+def choose_thresholds(assets, source='VIIRS', bins=None, expected_codes=None, scale='linear'):
     """Bốn mốc Jenks của một nguồn: [cận dưới lớp 1, j1, j2, j3]. Không phân vị."""
     values, meta = mean_period_image(assets, source, expected_codes)
-    breaks, detail = jenks.breaks_from_values(values, source, bins)
+    breaks, detail = jenks.breaks_from_values(values, source, bins, scale)
     return breaks, dict(meta, **detail)
 
 
@@ -264,7 +264,7 @@ def write_report(path, rows):
 
 
 def build(root, db, kind='VIIRS', resume_dir=None, areas_csv=None,
-          area_model=None, method_file=None, reuse_registered=False, bins=None):
+          area_model=None, method_file=None, reuse_registered=False, bins=None, scale='linear'):
     root, db = Path(root).resolve(), Path(db)
     info = jenks.spec(kind)
     unit, (nam_dau, nam_cuoi) = info['unit'], info['years']
@@ -308,7 +308,7 @@ def build(root, db, kind='VIIRS', resume_dir=None, areas_csv=None,
         method = dict(method, preserved_reference_snapshot=str(Path(method_file).resolve()))
         (directory/'method.json').write_text(json.dumps(method, ensure_ascii=False, indent=2), encoding='utf-8')
     else:
-        breaks, detail = choose_thresholds(assets, kind, bins)
+        breaks, detail = choose_thresholds(assets, kind, bins, scale=scale)
         directory = root/'cog/light_classes'/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
         directory.mkdir(parents=True, exist_ok=False)
         method = {'method': jenks.METHOD_NAME, 'code_version': jenks.CODE_VERSION,
@@ -324,15 +324,20 @@ def build(root, db, kind='VIIRS', resume_dir=None, areas_csv=None,
               'bin_mode': detail['bin_mode'], 'bins': detail['bins'],
               'bins_used': detail['bins_used'], 'bin_width': detail['bin_width'],
               'bin_edges_from': detail['bin_edges_from'], 'bin_edges_to': detail['bin_edges_to'],
-              'bin_note': detail['exact'],
+              'bin_note': detail['exact'], 'jenks_scale': detail['jenks_scale'],
               'mean_period_years': detail['mean_period_years'],
               'mean_period_complete': detail['mean_period_complete'],
               'missing_years': detail['missing_years'],
               'provinces': detail['provinces'], 'missing_provinces': detail['missing_provinces'],
               'sampling': detail['sampling'],
-              'scale_note': ('DMSP: ảnh trung bình quy về DN nguyên trước khi đặt mốc.'
+              'scale_note': ('ĐI LỆCH KHỎI BÀI BÁO: Jenks chạy trên log(giá trị), vì thang '
+                             'tuyến tính dồn gần hết diện tích sáng vào một lớp. Bài chạy tuyến '
+                             'tính được vì PANDA là DN bị chặn 0-63; bức xạ VIIRS không chặn '
+                             'trên. Mốc ghi ở đây đã quy về đơn vị gốc. PHẢI khai báo khi báo cáo.'
+                             if detail['jenks_scale'] == 'log' else
+                             'DMSP: ảnh trung bình quy về DN nguyên trước khi đặt mốc.'
                              if kind == 'DMSP' else
-                             'VIIRS: bin tuyến tính trên giá trị gốc, không lấy log.'),
+                             'VIIRS: bin tuyến tính trên giá trị gốc, không lấy log, đúng như bài báo.'),
               'interpretation': 'Quy ước phân loại thống kê theo độ sáng tương đối; không chứng '
                                 'minh loại đất, mức kinh tế hay mức sống. Không so mốc giữa hai '
                                 'nguồn và không so với 4/16/37 của bài báo (bài dùng PANDA đã hài hoà).',
@@ -452,6 +457,9 @@ def main():
     parser.add_argument('--source', choices=sorted(jenks.NGUON), default='VIIRS',
                         help='VIIRS 2014-2025 (nW/cm²/sr) hoặc DMSP 2004-2013 (DN); hai bộ mốc riêng.')
     parser.add_argument('--bins', type=int, help='Số bin tuyến tính cho VIIRS (mặc định 2048); DMSP luôn theo DN nguyên.')
+    parser.add_argument('--scale', choices=['linear', 'log'], default='linear',
+                        help='linear = đúng như bài báo (mặc định). log ĐI LỆCH khỏi bài, chỉ dùng '
+                             'khi thang tuyến tính dồn hết diện tích vào một lớp; phải khai báo rõ.')
     parser.add_argument('--areas', type=Path, help='CSV province_areas.csv của phần A để chỉ định mẫu số tự nhiên.')
     parser.add_argument('--fractional-area', action='store_true', help='Diện tích phần giao pixel–tỉnh trong EPSG:6933.')
     parser.add_argument('--boundaries', type=Path)
@@ -474,7 +482,7 @@ def main():
         from .fractional_area import load_area_model
         area_model = load_area_model(args.root, args.boundaries, args.boundary_metadata)
     print(json.dumps(build(args.root, args.db, args.source, args.resume_dir, args.areas,
-                           area_model, args.method_file, args.reuse_registered, args.bins),
+                           area_model, args.method_file, args.reuse_registered, args.bins, args.scale),
                      ensure_ascii=False, indent=2))
 
 

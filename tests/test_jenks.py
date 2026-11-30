@@ -136,3 +136,33 @@ def test_fisher_jenks_tra_sse_moi_k_giam_dan():
     sse, cat = fisher_jenks_moi_k(tam, dem, 5)
     assert all(sse[k] >= sse[k + 1] - 1e-9 for k in range(1, 5))
     assert len(cat(4)) == 3
+
+
+def test_thang_log_di_lech_khoi_bai_nhung_chia_duoc_duoi_nang():
+    """Phân bố đuôi nặng: thang tuyến tính dồn gần hết vào lớp 1, thang log thì không.
+
+    Dữ liệu tổng hợp mô phỏng hình dạng của bức xạ VIIRS, KHÔNG phải số thật.
+    """
+    rng = np.random.default_rng(31)
+    mau = np.concatenate([rng.lognormal(0.2, .5, 200000),      # nền đô thị mờ
+                          rng.lognormal(5.5, .4, 300)])        # ít pixel cực sáng
+    mau = mau[mau >= 0.5]
+
+    def ty_le_lop1(breaks):
+        nhan = classify(mau, breaks, 'VIIRS')
+        sang = nhan > 0
+        return float((nhan[sang] == 1).sum())/float(sang.sum())
+
+    tuyen_tinh, ct_tt = breaks_from_values(mau, 'VIIRS', bins=2048)
+    log, ct_log = breaks_from_values(mau, 'VIIRS', bins=2048, scale='log')
+    assert ct_tt['jenks_scale'] == 'linear' and ct_log['jenks_scale'] == 'log'
+    assert log[0] == 0.5                      # cận dưới lớp 1 không đổi
+    assert all(a < b for a, b in zip(log, log[1:]))
+    assert ty_le_lop1(tuyen_tinh) > 0.95      # thang tuyến tính: gần như một lớp
+    assert ty_le_lop1(log) < 0.80             # thang log chia được hơn
+    assert log[1] < tuyen_tinh[1]             # mốc đầu tiên thấp hơn hẳn
+
+
+def test_scale_khong_hop_le_bi_tu_choi():
+    with pytest.raises(ValueError, match="'linear'"):
+        breaks_from_values(np.array([1.0, 2.0, 3.0, 9.0]), 'VIIRS', scale='log10')

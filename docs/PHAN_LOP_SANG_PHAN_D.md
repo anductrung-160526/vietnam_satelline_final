@@ -55,6 +55,16 @@ Dự án **không có thang pixel chung** giữa hai nguồn (hiệu chỉnh DMS
 
 Ảnh trung bình DMSP được **quy về DN nguyên** trước khi đặt mốc, vì thang của ảnh từng năm — nơi bộ mốc sẽ được áp — là DN nguyên 0–63.
 
+### Thang tuyến tính so với thang log — tuỳ chọn `--scale`
+
+Mặc định là **tuyến tính, đúng như bài báo**. Nhưng lượt VIIRS 2020–2024 ngày 30/11 cho thấy hệ quả: với mốc `0,5 · 13,62 · 64,68 · 149,08`, **95,92% diện tích sáng dồn vào lớp 1** và **32/63 tỉnh không có pixel nào ở lớp 3 hoặc 4**. Bản đồ năm màu gần như một màu.
+
+Nguyên nhân không phải lỗi cài đặt: Jenks tối thiểu **bình phương** sai lệch, nên trên thang tuyến tính vài pixel cực sáng kéo hết mốc về phía sáng. Bài báo chạy tuyến tính được vì PANDA là **DN bị chặn 0–63**; bức xạ VIIRS **không chặn trên** và đuôi rất nặng.
+
+`--scale log` đặt mốc trên `log(giá trị)` rồi quy mốc về đơn vị gốc, nên việc phân lớp ảnh vẫn so với bức xạ gốc. Đây là **đi lệch khỏi bài báo** và `method.json` ghi `jenks_scale: "log"` cùng câu cảnh báo. Nếu dùng, **phải khai báo trong báo cáo**: "Jenks theo Li, Chen & Ma (2024), nhưng áp trên log(bức xạ) vì VIIRS không bị chặn trên, khác PANDA là DN 0–63". Không được trình bày như thể làm y hệt bài.
+
+Cận dưới lớp 1 (0,5 / DN 1) **không đổi** theo tuỳ chọn này. DMSP mặc định vẫn là DN nguyên, chính xác tuyệt đối; DMSP là thang bị chặn 0–63 **giống PANDA** nên không có lý do dùng log.
+
 ### Trung thực về cái này là gì
 
 Đây là **quy ước phân loại thống kê có đối chiếu ngoài**, không phải cấu trúc tự nhiên của dữ liệu. Kết quả `scripts/do_so_lop_sang.py` ngày 30/11 cho thấy dữ liệu ánh sáng đêm **không có số lớp tự nhiên**: GVF giảm đều theo k, không sụp ở đâu, giống phân bố log-chuẩn không cụm. Vì vậy GVF ghi trong `method.json` là **số mô tả** của phép chia, **không** phải căn cứ chọn k. Không gán lớp sáng với mức kinh tế, loại đất hay mức sống.
