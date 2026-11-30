@@ -10,7 +10,7 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
   ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
-- 182 test pass (thêm `tests/test_jenks.py`).
+- 195 test pass.
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
 ## Vừa xong (30/11)
@@ -19,58 +19,101 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 `backend/core/jenks.py` (mới), `build_light_classes.py` (có `--source VIIRS|DMSP`),
 `spatial_analysis.py` (pixel sáng lấy từ ngưỡng sáng, không từ mã lớp). Phân vị đã
 bị xoá khỏi mã phân lớp. Tên lớp mới: Không sáng / Sáng yếu / Sáng trung bình /
-Sáng mạnh / Sáng cực mạnh. Silhouette (thêm cùng ngày ở nhánh remote) đã bị xoá khỏi
-`do_so_lop_sang.py`; `tests/test_do_so_lop_sang.py` viết lại cho GVF và hai đường đối chứng.
+Sáng mạnh / Sáng cực mạnh. Silhouette đã bị xoá khỏi `do_so_lop_sang.py`.
 
-## Việc đang làm
+Ba lỗi phát hiện khi chạy thật trong ngày, đã sửa:
 
-**Xuất ảnh đêm lên Google Drive cho cô** — yêu cầu ngày 29/11.
-Giai đoạn 2004–2025, có cả DMSP. Drive của người dùng còn 300 GB.
-Hướng dẫn: `docs/XUAT_ANH_DEM_RA_DRIVE.md`. Bước tiếp theo là chạy `--kiem-ke`
-rồi đọc ba dòng: số tệp toàn quốc, bảng theo năm, số tỉnh có ảnh.
+| Lỗi | Hậu quả | Commit |
+|---|---|---|
+| `demo_asset_check` còn chữ ký ảnh phân lớp CŨ | API báo "Ảnh nguồn/bản xuất đã đổi hoặc mất", **lớp bản đồ không hiện** dù ảnh mới hợp lệ | `3bbf1b5` |
+| Ảnh DMSP có hai bản y hệt (raw_data và data_intermediate), không bản nào mang thẻ phân biệt như VIIRS | cả 1.260 ảnh nhận `DUPLICATE_CANDIDATE`, **toàn bộ 2004–2013 biến mất khỏi app** | `3c9d4bd` |
+| Mốc tuyến tính dồn hết diện tích vào một lớp | thêm `--scale log` làm phương án dự phòng, **mặc định vẫn tuyến tính như bài báo** | `878e177` |
 
 ## Lượt phân lớp đã chạy (30/11)
 
-**VIIRS, mốc Jenks trên trung bình 2020–2024** (chỉ 5/12 năm — `demo_asset` chưa có
-ảnh năm 2014–2019 và 2025): `E:\SatelliteData\cog\light_classes\20261130_101431_831365`.
+**VIIRS, mốc Jenks trên trung bình 2020–2024** — chỉ 5/12 năm, vì lúc đó `demo_asset`
+chưa có ảnh năm 2014–2019 và 2025.
+Thư mục: `E:\SatelliteData\cog\light_classes\20261130_101431_831365`
 
 ```
 mốc: 0,5 · 13,620438194274904 · 64,6837652206421 · 149,0800973892212  nW/cm²/sr
-4.095 ảnh · 57 ảnh tháng rỗng (đã biết) · coverage_above_100 = 0 · sai lệch diện tích 3,6e-12 km²
+4.095 ảnh · 492.773 pixel vào Jenks · GVF 0,8987
+57 ảnh tháng rỗng (đã biết) · coverage_above_100 = 0 · sai lệch diện tích 3,6e-12 km²
 ```
 
-**Cần xem trước khi dùng:** mốc dưới cùng ở 13,62 là rất cao, nên gần như toàn bộ
-diện tích sáng có thể dồn vào lớp 1 và bản đồ năm màu thành gần một màu. Nguyên nhân:
-Jenks tối thiểu bình phương sai lệch, chạy trên thang TUYẾN TÍNH với bức xạ đuôi nặng
-thì vài pixel cực sáng kéo hết mốc về phía sáng. Bài báo chạy tuyến tính được vì PANDA
-là DN bị chặn 0–63. Đo bằng `scripts\ty_le_lop_sang.py` rồi quyết — **chưa quyết**.
+Kiểm chứng kỹ thuật **sạch tuyệt đối**. Nhưng đo bằng `scripts\ty_le_lop_sang.py`
+thì bộ mốc này **không chia được dữ liệu**:
 
-DMSP: **chưa chạy**, `demo_asset` chưa có ảnh DMSP 2004–2013.
+| Trong phần SÁNG | % |
+|---|---|
+| Sáng yếu | **95,92** |
+| Sáng trung bình | 3,47 |
+| Sáng mạnh | 0,40 |
+| Sáng cực mạnh | 0,21 |
+
+**32/63 tỉnh không có một pixel nào ở lớp 3 hoặc 4.** Hà Nội tháng 01/2020 có
+**0,00%** ở lớp cao nhất. Trong khi năm tỉnh dẫn đầu lớp "Sáng cực mạnh" là
+Bình Thuận 809,53 km², Long An 206,36, Tiền Giang 163,11, Bà Rịa–Vũng Tàu 6,84,
+Lâm Đồng 5,83 — **không có Hà Nội và TP.HCM**.
+
+Nguyên nhân kỹ thuật: Jenks tối thiểu BÌNH PHƯƠNG sai lệch, nên trên thang TUYẾN
+TÍNH vài pixel cực sáng kéo hết mốc về phía sáng. Bài báo chạy tuyến tính được vì
+PANDA là DN bị chặn 0–63; bức xạ VIIRS không chặn trên.
+
+**Nghi vấn chưa kiểm:** ba tỉnh dẫn đầu đều ven biển có đội tàu cá lớn, và VIIRS thu
+được đèn tàu cá trên mặt nước. Nếu đúng thì cái đuôi cực sáng **không phải hoạt động
+kinh tế trên đất liền**, và việc đó ảnh hưởng cả `sol`, `sol_density` của các tỉnh ven
+biển, không chỉ phân lớp. Người dùng nói các tỉnh không có vấn đề; **chưa ai mở ảnh
+Bình Thuận ra xem pixel cực sáng nằm trên đất hay trên biển**. Việc này còn treo.
+
+DMSP: **chưa chạy lần nào.**
+
+## Kiểm kê ảnh (30/11)
+
+`prepare_demo` quét 2004–2025, thư mục `_demo_preparation\20261130_104819_973735`:
+**22.183 ảnh đêm**, 10.647 ứng viên manifest, **819/1.386 tỉnh-năm có ảnh năm**.
+
+819 = 63 × 13 = **ảnh năm VIIRS 2013–2025**. DMSP 2004–2012 bằng **0 tuyệt đối** vì
+lỗi `DUPLICATE_CANDIDATE` nói trên. Sau khi sửa (`3c9d4bd`) **phải quét lại**, vì
+`prepare_demo` quyết định ứng viên ngay lúc kiểm kê.
+
+Nghĩa là ảnh năm VIIRS **có đủ 2014–2025**, tức chạy được đúng "trung bình toàn giai
+đoạn" của bài báo; bộ mốc hiện tại chỉ dựng trên 2020–2024 vì chưa nạp.
+
+## Việc đang làm
+
+**Nạp đủ dữ liệu mọi năm rồi chạy lại cả hai nguồn.** Thứ tự ở mục dưới.
+
+Xuất ảnh đêm lên Google Drive cho cô (yêu cầu 29/11) đang tạm gác:
+`docs/XUAT_ANH_DEM_RA_DRIVE.md`.
 
 ## Phải chạy lại trên máy có dữ liệu
 
-Theo thứ tự này, vì bước sau phụ thuộc bước trước:
+Theo thứ tự này, vì bước sau phụ thuộc bước trước. Tắt uvicorn trước mỗi lệnh ghi
+cơ sở dữ liệu. `<MỚI>` là thư mục `_demo_preparation` của lần quét mới nhất.
 
 ```
-python -m backend.data.build_indices --root E:\SatelliteData       # SCHEMA_VERSION=10, dựng lại DB
-python -m backend.data.build_light_classes --root E:\SatelliteData --source VIIRS --fractional-area
-python -m backend.data.build_light_classes --root E:\SatelliteData --source DMSP --fractional-area
+python -m backend.data.prepare_demo --root E:\SatelliteData --years 2004 2005 ... 2025
+python -m backend.data.load_demo --root E:\SatelliteData --prepared E:\SatelliteData\_demo_preparation\<MỚI>
+python -m backend.data.build_light_classes --root E:\SatelliteData --source VIIRS --fractional-area --areas ...\<MỚI>\province_areas.csv
+python -m backend.data.build_light_classes --root E:\SatelliteData --source DMSP  --fractional-area --areas ...\<MỚI>\province_areas.csv
 python -m backend.data.build_cogs --root E:\SatelliteData --kinds VIIRS DMSP
 python -m backend.data.build_monthly_cogs --root E:\SatelliteData
 ```
 
 Lý do từng bước:
-- `build_indices`: `SCHEMA_VERSION` lên 10 (thêm `grdp_so_sanh`, `grdp_hien_hanh`),
-  cơ sở dữ liệu cũ không dùng được. **Chạy trước `build_cogs`**, nếu không sổ ảnh
-  COG bị xoá theo.
-- `build_light_classes`: ngày 30/11 bộ mốc đã chuyển sang **Jenks Natural Breaks k=4**
-  trên ảnh trung bình toàn giai đoạn (Li, Chen & Ma 2024), tính RIÊNG cho VIIRS và
-  cho DMSP — nên phải chạy **hai lần**, mỗi lần một `--source`. Ảnh phân lớp cũ và
+- `prepare_demo`: quét lại sau khi sửa `3c9d4bd`, nếu không DMSP vẫn trống. Quét
+  toàn ổ bất kể chọn bao nhiêu năm, nên quét 22 năm tốn đúng bằng quét 5 năm.
+  **Không ghi vào `vngis.db`**, chạy được khi app đang bật.
+- `load_demo`: xong bước này app đã có ảnh mọi năm. Không đọc `blockers`.
+- `build_light_classes`: chạy **hai lần**, mỗi lần một `--source`. Ảnh phân lớp cũ và
   mọi `method.json` kiểu `[0,5 · 1,5 · P50 · P90]` bị từ chối, không resume được.
-  **Chưa có bộ mốc thật nào** cho tới khi chạy trên máy có dữ liệu; cần gửi lại
-  `method.json` + `validation_report.json` của cả hai nguồn.
 - Hai lệnh COG: bảng `cog_image` và `source_image` **đang rỗng**, nghĩa là bản đồ đêm
   không có ảnh nền ở bất kỳ mốc nào. Đây là thứ dễ mất điểm nhất khi trình bày.
+
+**KHÔNG chạy `build_indices`.** Cơ sở dữ liệu đang là snapshot F/P1 đã published nên
+nó dừng với lỗi, và đó là chốt chặn đúng: chạy được thì nó nạp đè mất snapshot. Nếu
+thiếu cột `grdp_*` thì đi đường `load_demo`/`verify_demo`/`recover_demo`.
 
 ## Chờ quyết định — chưa làm vì đụng thứ đã chốt với cô
 
@@ -84,16 +127,23 @@ Lý do từng bước:
 2. ~~**Ngưỡng phân lớp**: giữ P50/P90 hay chuyển Jenks.~~ **ĐÃ QUYẾT 30/11: chuyển
    Jenks** theo Li, Chen & Ma (2024), hai bộ mốc riêng VIIRS/DMSP. Phân vị đã bị xoá
    khỏi mã. Xem `docs/PHAN_LOP_SANG_PHAN_D.md` mục 2.
-3. **Ảnh ngày trong CLAUDE.md**: phạm vi đã thu về chỉ còn kinh tế đêm từ 16/11,
+3. **Thang đo của Jenks: tuyến tính hay log.** Tuyến tính là đúng bài báo nhưng dồn
+   95,92% diện tích sáng vào một lớp (số đo ở trên). `--scale log` đã có sẵn, vẫn là
+   Jenks, vẫn một bộ mốc cố định, chỉ khác thang — nhưng **đi lệch khỏi bài báo** nên
+   phải khai báo rõ với cô. Lựa chọn thứ ba: giữ tuyến tính cho số liệu, làm thang màu
+   riêng cho bản đồ. **Chưa quyết.**
+4. **Ảnh ngày trong CLAUDE.md**: phạm vi đã thu về chỉ còn kinh tế đêm từ 16/11,
    nhưng các mục Landsat/Sentinel-2/lớp phủ trong CLAUDE.md chưa sửa theo.
 
-## Đo chưa chạy — script viết xong, chờ dữ liệu thật
+## Công cụ đo (chỉ đọc, không ghi gì)
 
 | Lệnh | Trả lời câu gì |
 |---|---|
 | `python scripts\do_so_lop_sang.py` | dữ liệu đỡ được mấy lớp sáng (chạy 30/11: GVF giảm đều, KHÔNG có số lớp tự nhiên → 4 lớp là quy ước) |
 | `python scripts\so_sanh_nguong_phan_lop.py` | k-means so với Jenks trên log, chỉ để đối chứng; không đặt mốc cho dự án |
-| `python scripts\ty_le_lop_sang.py --luot <thư mục lượt>` | bộ mốc có chia được diện tích, hay dồn hết vào một lớp |
+| `python scripts\ty_le_lop_sang.py --luot <thư mục lượt> --tinh 01 79 60` | bộ mốc có chia được diện tích, hay dồn hết vào một lớp (đã chạy 30/11) |
+| `python scripts\kiem_anh_nam.py --chuan-bi <thư mục>` | năm nào có ảnh NĂM, năm nào chỉ có ảnh tháng |
+| `python scripts\kiem_dmsp.py --chuan-bi <thư mục> --trung 4` | vì sao ảnh một nguồn bị loại khỏi manifest |
 | `python scripts\cot_rong.py` | cột nào toàn NULL, bảng nào rỗng |
 | `python scripts\doi_chieu_tu_dien.py` | bốn tầng có khớp từ điển không |
 
