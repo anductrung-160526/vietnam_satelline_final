@@ -166,3 +166,24 @@ def test_thang_log_di_lech_khoi_bai_nhung_chia_duoc_duoi_nang():
 def test_scale_khong_hop_le_bi_tu_choi():
     with pytest.raises(ValueError, match="'linear'"):
         breaks_from_values(np.array([1.0, 2.0, 3.0, 9.0]), 'VIIRS', scale='log10')
+
+
+def test_cap_chi_kep_khi_tim_moc_va_ghi_lai_so_pixel_vuot():
+    """Cap chỉ đổi mốc: ảnh nguồn không đổi, pixel vượt cap vẫn vào lớp cao nhất."""
+    rng = np.random.default_rng(7)
+    mau = np.concatenate([rng.lognormal(0.2, .5, 100000), rng.lognormal(5.5, .4, 300)])
+    mau = mau[mau >= 0.5]
+    goc = mau.copy()
+    khong_cap, ct0 = breaks_from_values(mau, 'VIIRS', bins=2048)
+    co_cap, ct1 = breaks_from_values(mau, 'VIIRS', bins=2048, cap=100.0)
+    assert np.array_equal(mau, goc)                       # không sửa dữ liệu đầu vào
+    assert ct0['cap'] is None and ct0['pixels_above_cap'] == 0
+    assert ct1['cap'] == 100.0 and ct1['pixels_above_cap'] == int((mau > 100.0).sum()) > 0
+    assert max(co_cap) <= 100.0 and max(khong_cap) > 100.0
+    assert classify(np.array([1e6]), co_cap, 'VIIRS')[0] == 4   # vượt cap vẫn lớp cao nhất
+
+
+@pytest.mark.parametrize('cap', [0.5, 0.1, float('nan'), float('inf')])
+def test_cap_khong_hop_le_bi_tu_choi(cap):
+    with pytest.raises(ValueError, match='cap'):
+        breaks_from_values(np.array([1.0, 2.0, 3.0, 9.0]), 'VIIRS', cap=cap)

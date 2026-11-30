@@ -115,7 +115,7 @@ def gvf(tam, dem, k):
     return 1.0 - sse[k] / goc if goc > 0 else 0.0
 
 
-def histogram(values, source, bins=None, scale='linear'):
+def histogram(values, source, bins=None, scale='linear', cap=None):
     """Histogram có trọng số của các pixel SẼ vào Jenks (đã bỏ lớp 0 và NoData).
 
     DMSP: DN là số nguyên nên đếm theo từng giá trị DN, không gộp bin -> Jenks
@@ -125,6 +125,11 @@ def histogram(values, source, bins=None, scale='linear'):
     `scale='log'` ĐI LỆCH khỏi bài báo: bin đều trên log(giá trị). Chỉ dùng khi thang
     tuyến tính không chia được dữ liệu, và phải khai báo rõ trong báo cáo. Bài chạy
     tuyến tính được vì PANDA là DN bị chặn 0-63; bức xạ VIIRS không chặn trên.
+
+    `cap` (tuỳ chọn) đặt TRẦN chỉ để TÌM MỐC: giá trị lớn hơn cap được kẹp về cap trước
+    khi gom histogram, mô phỏng điều kiện dữ liệu bị chặn trên của PANDA. Cap KHÔNG sửa
+    ảnh nguồn và không đổi `sol`; khi phân lớp, pixel vượt cap vẫn rơi vào lớp cao nhất.
+    Đây là điều chỉnh đi lệch khỏi bài báo, phải khai báo cùng giá trị cap.
 
     Trả (tam, dem, meta) với meta ghi kiểu bin, số bin, độ rộng bin và cạnh bin.
     """
@@ -136,6 +141,14 @@ def histogram(values, source, bins=None, scale='linear'):
     values = values[values >= info['floor']]
     if values.size == 0:
         raise ValueError(f'Không có pixel nào >= ngưỡng lớp 0 của {source}; không khớp mốc từ tập rỗng.')
+    tren_cap = 0
+    if cap is not None:
+        cap = float(cap)
+        if not np.isfinite(cap) or cap <= info['floor']:
+            raise ValueError(f"cap phải hữu hạn và lớn hơn ngưỡng lớp 0 ({info['floor']}), nhận {cap}.")
+        tren_cap = int((values > cap).sum())
+        values = np.minimum(values, cap)
+    extra = dict(cap=cap, pixels_above_cap=tren_cap)
     if info['bin_mode'] == 'integer' and scale == 'linear':
         nguyen = np.rint(values).astype('int64')
         if np.any(np.abs(values - nguyen) > 1e-6):
@@ -145,7 +158,7 @@ def histogram(values, source, bins=None, scale='linear'):
         meta = dict(bin_mode='integer_dn', bins=int(dn.size), bin_width=1.0,
                     bin_edges_from=float(dn.min()), bin_edges_to=float(dn.max()),
                     exact='mỗi giá trị DN một bin, không gộp')
-        return dn.astype('float64'), dem_day[dn].astype('float64'), meta
+        return dn.astype('float64'), dem_day[dn].astype('float64'), (meta | extra)
     so_bin = int(bins or info['bins'])
     if so_bin < 2:
         raise ValueError('Cần ít nhất 2 bin.')
@@ -160,7 +173,7 @@ def histogram(values, source, bins=None, scale='linear'):
         meta = dict(bin_mode='log', bins=so_bin, bin_width=float(canh[1] - canh[0]),
                     bin_edges_from=lo, bin_edges_to=hi, scale='log',
                     exact='bin đều trên log(giá trị); mốc quy về đơn vị gốc bằng exp')
-        return tam[giu], dem_day[giu].astype('float64'), (meta | dict(canh=canh))
+        return tam[giu], dem_day[giu].astype('float64'), (meta | extra | dict(canh=canh))
     lo, hi = float(info['floor']), float(values.max())
     if not hi > lo:
         raise ValueError('Giá trị lớn nhất không vượt ngưỡng nền; phân bố suy biến.')
@@ -170,7 +183,7 @@ def histogram(values, source, bins=None, scale='linear'):
     meta = dict(bin_mode='linear', bins=so_bin, bin_width=float(canh[1] - canh[0]),
                 bin_edges_from=lo, bin_edges_to=hi, scale='linear',
                 exact='mốc làm tròn về cạnh bin; sai số tối đa một độ rộng bin')
-    return tam[giu], dem_day[giu].astype('float64'), (meta | dict(canh=canh))
+    return tam[giu], dem_day[giu].astype('float64'), (meta | extra | dict(canh=canh))
 
 
 def _moc_tu_bin(tam, chi_so, meta):
@@ -216,9 +229,9 @@ def breaks_from_histogram(tam, dem, source, meta):
     return breaks, chi_tiet
 
 
-def breaks_from_values(values, source, bins=None, scale='linear'):
+def breaks_from_values(values, source, bins=None, scale='linear', cap=None):
     """Bộ bốn mốc từ giá trị pixel của ảnh trung bình toàn giai đoạn."""
-    tam, dem, meta = histogram(values, source, bins, scale)
+    tam, dem, meta = histogram(values, source, bins, scale, cap)
     return breaks_from_histogram(tam, dem, source, meta)
 
 

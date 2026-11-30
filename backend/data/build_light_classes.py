@@ -119,10 +119,10 @@ def mean_period_image(assets, source, expected_codes=None):
     return np.concatenate(samples), meta
 
 
-def choose_thresholds(assets, source='VIIRS', bins=None, expected_codes=None, scale='linear'):
+def choose_thresholds(assets, source='VIIRS', bins=None, expected_codes=None, scale='linear', cap=None):
     """Bốn mốc Jenks của một nguồn: [cận dưới lớp 1, j1, j2, j3]. Không phân vị."""
     values, meta = mean_period_image(assets, source, expected_codes)
-    breaks, detail = jenks.breaks_from_values(values, source, bins, scale)
+    breaks, detail = jenks.breaks_from_values(values, source, bins, scale, cap)
     return breaks, dict(meta, **detail)
 
 
@@ -264,7 +264,7 @@ def write_report(path, rows):
 
 
 def build(root, db, kind='VIIRS', resume_dir=None, areas_csv=None,
-          area_model=None, method_file=None, reuse_registered=False, bins=None, scale='linear'):
+          area_model=None, method_file=None, reuse_registered=False, bins=None, scale='linear', cap=None):
     root, db = Path(root).resolve(), Path(db)
     info = jenks.spec(kind)
     unit, (nam_dau, nam_cuoi) = info['unit'], info['years']
@@ -308,7 +308,7 @@ def build(root, db, kind='VIIRS', resume_dir=None, areas_csv=None,
         method = dict(method, preserved_reference_snapshot=str(Path(method_file).resolve()))
         (directory/'method.json').write_text(json.dumps(method, ensure_ascii=False, indent=2), encoding='utf-8')
     else:
-        breaks, detail = choose_thresholds(assets, kind, bins, scale=scale)
+        breaks, detail = choose_thresholds(assets, kind, bins, scale=scale, cap=cap)
         directory = root/'cog/light_classes'/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
         directory.mkdir(parents=True, exist_ok=False)
         method = {'method': jenks.METHOD_NAME, 'code_version': jenks.CODE_VERSION,
@@ -325,6 +325,11 @@ def build(root, db, kind='VIIRS', resume_dir=None, areas_csv=None,
               'bins_used': detail['bins_used'], 'bin_width': detail['bin_width'],
               'bin_edges_from': detail['bin_edges_from'], 'bin_edges_to': detail['bin_edges_to'],
               'bin_note': detail['exact'], 'jenks_scale': detail['jenks_scale'],
+              'jenks_cap': detail['cap'], 'pixels_above_cap': detail['pixels_above_cap'],
+              'cap_note': ('ĐI LỆCH KHỎI BÀI BÁO: giá trị trên cap được kẹp về cap CHỈ khi tìm mốc '
+                           'Jenks (mô phỏng dữ liệu chặn trên của PANDA). Ảnh nguồn và sol không '
+                           'đổi; pixel vượt cap vẫn thuộc lớp cao nhất. PHẢI khai báo cap.'
+                           if detail['cap'] is not None else 'Không đặt cap.'),
               'mean_period_years': detail['mean_period_years'],
               'mean_period_complete': detail['mean_period_complete'],
               'missing_years': detail['missing_years'],
@@ -467,6 +472,8 @@ def main():
     parser.add_argument('--scale', choices=['linear', 'log'], default='linear',
                         help='linear = đúng như bài báo (mặc định). log ĐI LỆCH khỏi bài, chỉ dùng '
                              'khi thang tuyến tính dồn hết diện tích vào một lớp; phải khai báo rõ.')
+    parser.add_argument('--cap', type=float, help='Trần bức xạ chỉ để TÌM MỐC Jenks (pixel vượt cap được kẹp về cap; '
+                        'ảnh nguồn không đổi). ĐI LỆCH khỏi bài báo; phải khai báo giá trị.')
     parser.add_argument('--areas', type=Path, help='CSV province_areas.csv của phần A để chỉ định mẫu số tự nhiên.')
     parser.add_argument('--fractional-area', action='store_true', help='Diện tích phần giao pixel–tỉnh trong EPSG:6933.')
     parser.add_argument('--boundaries', type=Path)
@@ -489,7 +496,7 @@ def main():
         from .fractional_area import load_area_model
         area_model = load_area_model(args.root, args.boundaries, args.boundary_metadata)
     print(json.dumps(build(args.root, args.db, args.source, args.resume_dir, args.areas,
-                           area_model, args.method_file, args.reuse_registered, args.bins, args.scale),
+                           area_model, args.method_file, args.reuse_registered, args.bins, args.scale, args.cap),
                      ensure_ascii=False, indent=2))
 
 
