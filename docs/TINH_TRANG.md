@@ -29,6 +29,24 @@ Giai đoạn 2004–2025, có cả DMSP. Drive của người dùng còn 300 GB.
 Hướng dẫn: `docs/XUAT_ANH_DEM_RA_DRIVE.md`. Bước tiếp theo là chạy `--kiem-ke`
 rồi đọc ba dòng: số tệp toàn quốc, bảng theo năm, số tỉnh có ảnh.
 
+## Lượt phân lớp đã chạy (30/11)
+
+**VIIRS, mốc Jenks trên trung bình 2020–2024** (chỉ 5/12 năm — `demo_asset` chưa có
+ảnh năm 2014–2019 và 2025): `E:\SatelliteData\cog\light_classes\20261130_101431_831365`.
+
+```
+mốc: 0,5 · 13,620438194274904 · 64,6837652206421 · 149,0800973892212  nW/cm²/sr
+4.095 ảnh · 57 ảnh tháng rỗng (đã biết) · coverage_above_100 = 0 · sai lệch diện tích 3,6e-12 km²
+```
+
+**Cần xem trước khi dùng:** mốc dưới cùng ở 13,62 là rất cao, nên gần như toàn bộ
+diện tích sáng có thể dồn vào lớp 1 và bản đồ năm màu thành gần một màu. Nguyên nhân:
+Jenks tối thiểu bình phương sai lệch, chạy trên thang TUYẾN TÍNH với bức xạ đuôi nặng
+thì vài pixel cực sáng kéo hết mốc về phía sáng. Bài báo chạy tuyến tính được vì PANDA
+là DN bị chặn 0–63. Đo bằng `scripts\ty_le_lop_sang.py` rồi quyết — **chưa quyết**.
+
+DMSP: **chưa chạy**, `demo_asset` chưa có ảnh DMSP 2004–2013.
+
 ## Phải chạy lại trên máy có dữ liệu
 
 Theo thứ tự này, vì bước sau phụ thuộc bước trước:
@@ -75,6 +93,7 @@ Lý do từng bước:
 |---|---|
 | `python scripts\do_so_lop_sang.py` | dữ liệu đỡ được mấy lớp sáng (chạy 30/11: GVF giảm đều, KHÔNG có số lớp tự nhiên → 4 lớp là quy ước) |
 | `python scripts\so_sanh_nguong_phan_lop.py` | k-means so với Jenks trên log, chỉ để đối chứng; không đặt mốc cho dự án |
+| `python scripts\ty_le_lop_sang.py --luot <thư mục lượt>` | bộ mốc có chia được diện tích, hay dồn hết vào một lớp |
 | `python scripts\cot_rong.py` | cột nào toàn NULL, bảng nào rỗng |
 | `python scripts\doi_chieu_tu_dien.py` | bốn tầng có khớp từ điển không |
 
