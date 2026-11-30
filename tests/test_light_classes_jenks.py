@@ -126,3 +126,26 @@ def test_choose_thresholds_canh_bao_giai_doan_thieu_va_tu_choi_2013(tmp_path, ca
         choose_thresholds([dict(province_code='01', year=2020, month=3, path=str(p))], 'VIIRS')
     with pytest.raises(ValueError, match='Không có ảnh VIIRS theo năm'):
         choose_thresholds([dict(province_code='01', year=2013, month=0, path=str(p))], 'VIIRS')
+
+
+def test_xoa_ban_kiem_chung_cu_cua_anh_phan_lop_da_bi_thay(tmp_path):
+    """Lượt mới ghi ảnh phân lớp mới, nên bản kiểm chứng cũ của ảnh đó phải biến mất.
+
+    Giữ lại thì backend/api/provenance.py so chữ ký thấy lệch và báo "Ảnh nguồn/bản
+    xuất đã đổi hoặc mất", chặn lớp bản đồ dù ảnh mới hợp lệ.
+    """
+    rows = [('01', year, 0, 'processed',
+             str(raster(tmp_path/f'v_{year}.tif', [[0.1, 0.8, 3.0, 9.0, 40.0, -9999]])),
+             'VIIRS', '[]') for year in (2020, 2021)]
+    db = database(tmp_path, rows)
+    with sqlite3.connect(db) as con:
+        con.executemany('INSERT INTO demo_asset_check VALUES(?,?,?,?,?)', [
+            ('01', 2020, 0, 'classes', json.dumps({'source': {'path': 'cu.tif', 'sha256': 'cu'}})),
+            ('01', 2020, 0, 'processed', json.dumps({'source': {'path': 'giu.tif', 'sha256': 'giu'}}))])
+    build(tmp_path, db, 'VIIRS')
+    with sqlite3.connect(db) as con:
+        con.row_factory = sqlite3.Row
+        con_rows = [dict(r) for r in con.execute('SELECT * FROM demo_asset_check')]
+    kinds = {r['kind'] for r in con_rows}
+    assert 'classes' not in kinds          # bản kiểm chứng cũ đã bị xoá
+    assert 'processed' in kinds            # ảnh bức xạ nguồn không bị đụng tới

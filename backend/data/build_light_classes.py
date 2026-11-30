@@ -441,6 +441,13 @@ def build(root, db, kind='VIIRS', resume_dir=None, areas_csv=None,
         with connection:
             connection.executemany('INSERT OR REPLACE INTO light_class VALUES(?,?,?,?,?,?,?,?,?,?)', records)
             connection.executemany('INSERT OR REPLACE INTO demo_asset VALUES(?,?,?,?,?,?,?)', paths)
+            # Bản kiểm chứng cũ mô tả ảnh phân lớp ĐÃ BỊ THAY: giữ lại thì API so chữ ký
+            # thấy lệch và báo "Ảnh nguồn/bản xuất đã đổi hoặc mất", chặn lớp bản đồ dù ảnh
+            # mới hợp lệ. Xoá đi để provenance rơi về trạng thái "chưa kiểm chứng" đúng thật;
+            # kiểm chứng lại là việc của verify_demo, không phải của bước này.
+            connection.executemany(
+                "DELETE FROM demo_asset_check WHERE province_code=? AND year=? AND month=? AND kind='classes'",
+                [(row[0], row[1], row[2]) for row in paths])
             connection.executemany('INSERT OR REPLACE INTO light_class_summary VALUES('+','.join(['?']*16)+')', summaries)
     return {'breaks': breaks, 'source': kind, 'unit': unit, 'images': len(assets), 'reused_images': reused,
             'method': str(directory/'method.json'), 'backup': backup,
