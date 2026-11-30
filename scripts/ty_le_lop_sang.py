@@ -34,6 +34,7 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--luot', type=Path, required=True, help='Thư mục lượt phân lớp có method.json')
     p.add_argument('--nam', type=int, help='Chỉ xét một năm; bỏ trống thì xét mọi dòng theo năm')
+    p.add_argument('--tinh', nargs='*', help='Mã tỉnh để in bảng từng lớp, ví dụ 01 79 60 80')
     a = p.parse_args()
 
     method = json.loads((a.luot/'method.json').read_text(encoding='utf-8'))
@@ -84,6 +85,19 @@ def main():
     print('\n  Năm tỉnh có diện tích lớp "Sáng cực mạnh" lớn nhất (km²):')
     for code, d in top:
         print(f'    {code}  {d[4]:>10,.2f}')
+
+    if a.tinh:
+        print('\n=== TỪNG TỈNH CHỈ ĐỊNH, km² mỗi lớp (gộp các năm) ===')
+        print(f'  {"mã":<5}' + ''.join(f'{TEN_LOP[i]:>18}' for i in range(5)))
+        for ma in [m.zfill(2) for m in a.tinh]:
+            d = theo_tinh.get(ma)
+            if d is None:
+                print(f'  {ma:<5}  (không có dòng nào)')
+                continue
+            print(f'  {ma:<5}' + ''.join(f'{d[i]:>18,.2f}' for i in range(5)))
+        print('  So Hà Nội (01) và TP.HCM (79) với các tỉnh ven biển: nếu lớp "Sáng cực')
+        print('  mạnh" của tỉnh ven biển LỚN HƠN hai thành phố này thì lớp đó không đo')
+        print('  độ sáng đô thị. Nghi vấn đầu tiên là đèn tàu cá trên mặt nước.')
 
     print('\nĐỌC KẾT QUẢ')
     print('  Nếu phần SÁNG dồn trên ~90% vào lớp 1, bộ mốc không chia được dữ liệu:')
