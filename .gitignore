@@ -20,3 +20,8 @@ data_processed/
 
 # Bản sao SQLite trước khi nạp dữ liệu demo, giữ trên máy, không đưa lên Git.
 *.db.backup_*
+
+# Dữ liệu đầu vào cho mã thực nghiệm NEI (research/nei): lớn, không commit.
+data/osm/
+data/worldpop/
+data/ntl/
