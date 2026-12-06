@@ -10,7 +10,7 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
   ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
-- 222 test pass (06/12, gồm 22 test NEI mới).
+- 223 test pass (06/12, gồm 23 test NEI mới).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
 ## Vừa xong (06/12): mã thực nghiệm tách ánh sáng kinh tế đêm (NEI)

@@ -320,6 +320,31 @@ def cell_means(grid, image, background=0.0, min_cloud_free=None, fill_value=np.n
     return np.where(np.isfinite(means), means, fill_value)
 
 
+def sample_at_centroids(grid, path):
+    """Raster value under each cell centre (for rasters coarser than the grid,
+    e.g. 1 km WorldPop on 500 m cells, where most cells hold no pixel centre)."""
+    with rasterio.open(path) as src:
+        centres = grid.geometry.centroid.to_crs(src.crs)
+        values = np.array([v[0] for v in src.sample(zip(centres.x, centres.y), masked=True)
+                           ], dtype=object)
+        nodata = src.nodata
+    out = np.array([np.nan if (v is np.ma.masked or v is None) else float(v) for v in values])
+    if nodata is not None:
+        out[out == nodata] = np.nan
+    out[out < 0] = np.nan
+    return out
+
+
+def population_density(grid, path):
+    """WorldPop density per cell: mean of pixel centres, else the pixel under the
+    cell centre; 0 only where WorldPop itself has no data."""
+    values = cell_means(grid, path)
+    missing = ~np.isfinite(values)
+    if missing.any():
+        values[missing] = sample_at_centroids(grid[missing], path)
+    return np.nan_to_num(values, nan=0.0)
+
+
 def viirs_cell_means(grid, image):
     return cell_means(grid, image, background=BACKGROUND, min_cloud_free=MIN_CLOUD_FREE_OBS)
 
@@ -699,10 +724,17 @@ def step4_validate_and_export(g2, did, covid_months=None, areas=None):
     return final, did
 
 
-def step1_init_grid_and_data():
+def step1_init_grid_and_data(provinces=None):
     night = gpd.read_file(ROOT / _config.NIGHT_POIS_PATH).to_crs(CRS)
     baseline = gpd.read_file(ROOT / _config.BASELINE_POIS_PATH).to_crs(CRS)
     boundaries = _config.load_boundaries(BOUNDARIES_PATH, CRS)
+    if provinces:
+        codes = {str(code).zfill(2) for code in provinces}
+        unknown = codes - set(boundaries["province_code"])
+        if unknown:
+            raise ValueError(f"Unknown province codes: {sorted(unknown)}")
+        boundaries = boundaries[boundaries["province_code"].isin(codes)].copy()
+        print(f"TRIAL RUN on provinces {sorted(codes)}: numbers are not national results")
     size = PROJECT_CONFIG["GRID_500M"]["width"]
     grid = assign_province_to_grid(create_land_grid(boundaries, size, CRS, "g500m"), boundaries)
     print(f"Grid: {len(grid)} cells of {size} m on land")
@@ -710,7 +742,7 @@ def step1_init_grid_and_data():
     if len(worldpop) != 1:
         raise ValueError("Provide exactly one reference WorldPop density raster in data/worldpop/")
     print(f"Fixed-reference WorldPop density: {worldpop[0]}")
-    grid["pop_density"] = cell_means(grid, worldpop[0], fill_value=0)
+    grid["pop_density"] = population_density(grid, worldpop[0])
     for year in NEI_YEARS:
         grid[f"ntl_viirs_{year}"], grid[f"n_months_{year}"] = annual_values(grid, VIIRS_SOURCE, year)
     grid = compute_grid_poi_features(grid, night, baseline, size)
@@ -719,19 +751,25 @@ def step1_init_grid_and_data():
 
 
 def main(argv=None):
-    global VIIRS_SOURCE
+    global VIIRS_SOURCE, NEI_YEARS
     parser = argparse.ArgumentParser(description="Experimental L_NE / NEI from VIIRS 2014–2025")
     parser.add_argument("--manifest", type=Path,
                         help="manifest_candidates.csv from backend.data.prepare_demo (province-clipped images)")
     parser.add_argument("--model", choices=["rf", "ols"], default="rf")
+    parser.add_argument("--provinces", nargs="+", help="trial run on these province codes, e.g. 01 79")
+    parser.add_argument("--years", nargs="+", type=int, help="subset of 2014–2025 for a trial run")
     args = parser.parse_args(argv)
+    if args.years:
+        if not set(args.years) <= set(PROJECT_CONFIG["NEI_YEARS"]):
+            parser.error("--years must lie in 2014–2025")
+        NEI_YEARS = sorted(args.years)
     if args.manifest:
         VIIRS_SOURCE = ProvinceManifest.from_csv(args.manifest)
         print(f"VIIRS images: {len(VIIRS_SOURCE.rows)} province images from {args.manifest}")
     else:
         print(f"VIIRS images: national rasters in {VIIRS_DIR}")
     print("EXPERIMENTAL ONLY: VIIRS 2014–2025, not official app data, no validated causal DiD")
-    grid, boundaries = step1_init_grid_and_data()
+    grid, boundaries = step1_init_grid_and_data(args.provinces)
     grid = step2_spatial_residual_model(grid, args.model)
     grid, did, months = step3_covid_natural_experiment(grid)
     step4_validate_and_export(grid, did, months, province_areas(boundaries))

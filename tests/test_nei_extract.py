@@ -119,6 +119,19 @@ class ExtractTests(unittest.TestCase):
             self.assertEqual(only_a[0], 2)
             self.assertTrue(np.isnan(only_a[1]))
 
+    def test_coarse_population_raster_fills_every_cell(self):
+        grid = self.m.create_grid((0, 0, 2000, 2000), 500, self.m.CRS, "g")  # 16 cells of 500 m
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pop.tif"
+            with rasterio.open(path, "w", driver="GTiff", height=2, width=2, count=1, dtype="float32",
+                               crs=self.m.CRS, nodata=-9999, transform=from_origin(0, 2000, 1000, 1000)) as dst:
+                dst.write(np.array([[100, 200], [300, -9999]], dtype="float32"), 1)
+            # Pixel centres hit only 4 of 16 cells; the rest must not become 0.
+            self.assertEqual(np.isfinite(self.m.cell_means(grid, path)).sum(), 3)  # 4th centre is NoData
+            values = self.m.population_density(grid, path)
+            self.assertEqual(sorted(set(values)), [0, 100, 200, 300])
+            self.assertEqual((values == 0).sum(), 4)  # only the NoData kilometre
+
     def test_manifest_source(self):
         grid = self.grid()
         grid["province_code"] = ["01", "02"]
