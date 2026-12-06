@@ -10,7 +10,7 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
   ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
-- 220 test pass (06/12, gồm 20 test NEI mới).
+- 222 test pass (06/12, gồm 22 test NEI mới).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
 ## Vừa xong (06/12): mã thực nghiệm tách ánh sáng kinh tế đêm (NEI)
@@ -26,10 +26,12 @@ Quyết định của người dùng (06/12):
 - Chỉ VIIRS 2014–2025; bỏ hiệu chỉnh tuyến tính tự viết, không dùng DMSP.
 - COVID: **một khung giãn cách chung cho cả nước** (07–09/2021), mốc nền cùng tháng 2019.
 
-Còn treo: chưa chạy trên dữ liệu thật; mã đọc **ảnh VIIRS toàn quốc theo tháng**, còn ổ
-`E:\SatelliteData` đang giữ ảnh **cắt theo tỉnh** — cần ghép (mosaic) hoặc tải ảnh quốc gia.
-Thiếu WorldPop (một ảnh mật độ người/km²) và OSM PBF. Chạy: `python research/nei/01_fetch_data_config.py`
-rồi `python research/nei/02_extract_L_NE.py`; xem `nei_mask_comparison.csv` trước khi tin số.
+Còn treo: chưa chạy trên dữ liệu thật. Mã đọc thẳng **ảnh VIIRS cắt theo tỉnh** qua
+`manifest_candidates.csv` của `prepare_demo` (pixel giáp ranh chỉ lấy từ ảnh của tỉnh sở hữu ô).
+Quét `prepare_demo` phải gồm **2019** (mốc nền COVID) và 2014–2025. Thiếu WorldPop (một ảnh mật độ
+người/km² vào `data/worldpop/`) và OSM PBF. Chạy: `python research/nei/01_fetch_data_config.py`, rồi
+`python research/nei/02_extract_L_NE.py --manifest E:\SatelliteData\_demo_preparation\<MỚI>\manifest_candidates.csv`;
+xem `nei_mask_comparison.csv` trước khi tin số.
 
 ## Vừa xong (30/11)
 

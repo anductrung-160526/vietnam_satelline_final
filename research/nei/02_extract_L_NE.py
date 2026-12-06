@@ -22,10 +22,16 @@ window for every province (user decision), not a validated causal DiD.
 
 Inputs, relative to the repository root:
 - data/worldpop/: exactly one population density raster (people/km², NOT counts).
-- data/ntl/viirs/: national monthly rasters; band 1 radiance, optional band 2 cf_cvg.
-  Names may be YYYY-MM, YYYY_MM, YYYYMM or EOG "SVDNB_npp_YYYYMMDD-YYYYMMDD_..._cYYYYMMDD...".
+- VIIRS monthly rasters, band 1 radiance, optional band 2 cf_cvg, from EITHER
+  * --manifest: manifest_candidates.csv written by backend.data.prepare_demo, i.e. the
+    province-clipped images already audited for the app (one image per province-month); or
+  * data/ntl/viirs/: national rasters named YYYY-MM, YYYY_MM, YYYYMM or EOG
+    "SVDNB_npp_YYYYMMDD-YYYYMMDD_..._cYYYYMMDD...".
+  Province images keep pixels that touch the boundary, so neighbours overlap; each
+  pixel is taken only from the image of the province its grid cell belongs to.
 - research/nei outputs of 01_fetch_data_config.py, GADM boundaries (ma_tinh, ten_tinh).
 """
+import argparse
 import gc
 import importlib.util
 import json
@@ -63,6 +69,7 @@ PURE_MIN_POP = PROJECT_CONFIG["PURE_RESIDENTIAL_MIN_POP_DENSITY"]
 RESIDUAL_QUANTILE = PROJECT_CONFIG["RESIDUAL_QUANTILE"]
 WORLDPOP_DIR = ROOT / "data/worldpop"
 VIIRS_DIR = ROOT / "data/ntl/viirs"
+VIIRS_SOURCE = VIIRS_DIR  # replaced by a ProvinceManifest with --manifest
 OUTPUT_DIR = ROOT / _config.OUTPUT_DIR
 BOUNDARIES_PATH = _config.DEFAULT_BOUNDARIES
 FEATURES = ["pop_density", "road_density", "residential_area"]
@@ -113,10 +120,53 @@ def raster_files(directory):
     return sorted(p for p in Path(directory).glob("*") if p.suffix.lower() in {".tif", ".tiff"})
 
 
-def monthly_files(directory, start, end):
+class ProvinceManifest:
+    """Province-clipped VIIRS images listed by prepare_demo (manifest_candidates.csv)."""
+
+    def __init__(self, rows):
+        rows = rows.copy()
+        rows["province_code"] = rows["province_code"].astype(str).str.zfill(2)
+        rows["year"] = rows["year"].astype(int)
+        rows["month"] = pd.to_numeric(rows["month"], errors="coerce").fillna(0).astype(int)
+        duplicated = rows.duplicated(["province_code", "year", "month"], keep=False)
+        if duplicated.any():
+            raise ValueError("Several images for one province-month: "
+                             + ", ".join(rows.loc[duplicated, "path"].astype(str).head(6)))
+        self.rows = rows
+
+    @classmethod
+    def from_csv(cls, path):
+        rows = pd.read_csv(path, dtype=str, keep_default_na=False)
+        missing = {"province_code", "year", "month", "source", "path"} - set(rows)
+        if missing:
+            raise ValueError(f"{path} lacks columns {sorted(missing)}")
+        return cls(rows[rows["source"].str.upper() == "VIIRS"])
+
+    def _group(self, rows):
+        return [(Path(p), code) for p, code in zip(rows["path"], rows["province_code"])]
+
+    def months(self, lower, upper):
+        rows = self.rows[self.rows["month"] > 0]
+        keys = rows["year"] * 100 + rows["month"]
+        rows = rows[(keys >= lower) & (keys <= upper)]
+        return [self._group(group) for _, group in rows.groupby(["year", "month"], sort=True)]
+
+    def annual(self, year):
+        rows = self.rows[(self.rows["year"] == year) & (self.rows["month"] == 0)]
+        return [self._group(rows)] if len(rows) else []
+
+
+def monthly_files(source, start, end):
+    """Images per month in [start, end]: a list of groups, one group per month.
+
+    A group is a list of (path, province_code); province_code is None for a
+    national raster.
+    """
     lower, upper = int(start.replace("-", "")), int(end.replace("-", ""))
+    if isinstance(source, ProvinceManifest):
+        return source.months(lower, upper)
     selected = {}
-    for path in raster_files(directory):
+    for path in raster_files(source):
         period = parse_period(path)
         if period is None or period[1] == 0:
             continue
@@ -125,11 +175,13 @@ def monthly_files(directory, start, end):
             if key in selected:
                 raise ValueError(f"Multiple national rasters for month {key}")
             selected[key] = path
-    return [selected[k] for k in sorted(selected)]
+    return [[(selected[k], None)] for k in sorted(selected)]
 
 
-def annual_files(directory, year):
-    return [p for p in raster_files(directory) if parse_period(p) == (year, 0)]
+def annual_files(source, year):
+    if isinstance(source, ProvinceManifest):
+        return source.annual(year)
+    return [[(p, None)] for p in raster_files(source) if parse_period(p) == (year, 0)]
 
 
 # ---------------------------------------------------------------- grid
@@ -199,6 +251,7 @@ def assign_province_to_grid(grid, boundaries):
 # ---------------------------------------------------------------- rasters
 
 _PIXEL_CACHE = {}
+_PIXEL_CACHE_SIZE = 256  # 63 province image footprints, reused every month
 
 
 def _pixel_cell_index(grid, crs, transform, shape):
@@ -218,7 +271,8 @@ def _pixel_cell_index(grid, crs, transform, shape):
     grow = np.floor((np.asarray(py) - y0) / size).astype(np.int64).ravel()
     lookup = pd.Series(np.arange(len(grid)), index=pd.MultiIndex.from_arrays([grid["col"], grid["row"]]))
     index = lookup.reindex(pd.MultiIndex.from_arrays([gcol, grow])).fillna(-1).to_numpy(np.int64)
-    _PIXEL_CACHE.clear()
+    if len(_PIXEL_CACHE) >= _PIXEL_CACHE_SIZE:
+        _PIXEL_CACHE.pop(next(iter(_PIXEL_CACHE)))
     _PIXEL_CACHE[key] = index
     return index
 
@@ -240,36 +294,50 @@ def read_radiance(path, background=0.0, min_cloud_free=None):
     return values, meta, cloud_filtered
 
 
-def cell_means(grid, path, background=0.0, min_cloud_free=None, fill_value=np.nan):
-    """Mean of valid pixel centres per cell (NaN = no valid pixel, not darkness)."""
-    values, (crs, transform, shape), _ = read_radiance(path, background, min_cloud_free)
-    index = _pixel_cell_index(grid, crs, transform, shape)
-    flat = values.ravel()
-    ok = (index >= 0) & np.isfinite(flat)
-    total = np.bincount(index[ok], weights=flat[ok], minlength=len(grid))
-    count = np.bincount(index[ok], minlength=len(grid))
+def cell_means(grid, image, background=0.0, min_cloud_free=None, fill_value=np.nan):
+    """Mean of valid pixel centres per cell (NaN = no valid pixel, not darkness).
+
+    image is a path or a group [(path, province_code), ...]. With a province code,
+    only pixels falling in cells of that province are used, so pixels shared by
+    neighbouring province images are counted once.
+    """
+    group = [(image, None)] if isinstance(image, (str, Path)) else list(image)
+    total = np.zeros(len(grid))
+    count = np.zeros(len(grid), dtype=np.int64)
+    codes = grid["province_code"].astype(str).to_numpy() if "province_code" in grid else None
+    for path, code in group:
+        values, (crs, transform, shape), _ = read_radiance(path, background, min_cloud_free)
+        index = _pixel_cell_index(grid, crs, transform, shape)
+        flat = values.ravel()
+        ok = (index >= 0) & np.isfinite(flat)
+        if code is not None:
+            if codes is None:
+                raise ValueError("Province images need a grid with province_code")
+            ok[ok] = codes[index[ok]] == str(code).zfill(2)
+        total += np.bincount(index[ok], weights=flat[ok], minlength=len(grid))
+        count += np.bincount(index[ok], minlength=len(grid))
     means = np.divide(total, count, out=np.full(len(grid), np.nan), where=count > 0)
     return np.where(np.isfinite(means), means, fill_value)
 
 
-def viirs_cell_means(grid, path):
-    return cell_means(grid, path, background=BACKGROUND, min_cloud_free=MIN_CLOUD_FREE_OBS)
+def viirs_cell_means(grid, image):
+    return cell_means(grid, image, background=BACKGROUND, min_cloud_free=MIN_CLOUD_FREE_OBS)
 
 
-def stack_months(grid, paths):
-    """(cells × months) array of monthly cell means."""
-    if not paths:
+def stack_months(grid, groups):
+    """(cells × months) array of monthly cell means; one group of images per month."""
+    if not groups:
         return np.full((len(grid), 0), np.nan)
-    return np.column_stack([viirs_cell_means(grid, p) for p in paths])
+    return np.column_stack([viirs_cell_means(grid, group) for group in groups])
 
 
-def annual_values(grid, directory, year):
+def annual_values(grid, source, year):
     """Annual NTL per cell = median of observed months (CLAUDE.md: ntl_annual).
 
     An annual raster is used only when the year has no monthly raster at all.
     Returns (values, n_months_valid_per_cell).
     """
-    months = monthly_files(directory, f"{year}-01", f"{year}-12")
+    months = monthly_files(source, f"{year}-01", f"{year}-12")
     if months:
         if len(months) != 12:
             print(f"[WARN] {year}: {len(months)}/12 monthly rasters")
@@ -279,11 +347,11 @@ def annual_values(grid, directory, year):
             warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN cells
             median = np.nanmedian(stacked, axis=1)
         return np.where(valid > 0, median, np.nan), valid
-    annual = annual_files(directory, year)
+    annual = annual_files(source, year)
     if len(annual) > 1:
         raise ValueError(f"Ambiguous annual national rasters for {year}: {annual}")
     if annual:
-        print(f"[WARN] {year}: no monthly raster, using annual {annual[0].name}")
+        print(f"[WARN] {year}: no monthly raster, using {len(annual[0])} annual image(s)")
         values = viirs_cell_means(grid, annual[0])
         return values, np.where(np.isfinite(values), 12, 0)
     return np.full(len(grid), np.nan), np.zeros(len(grid), dtype=int)
@@ -433,7 +501,7 @@ def step2_spatial_residual_model(g2, model_type="rf"):
 # ---------------------------------------------------------------- COVID
 
 def _period_mean(grid, period):
-    paths = monthly_files(VIIRS_DIR, period["start"], period["end"])
+    paths = monthly_files(VIIRS_SOURCE, period["start"], period["end"])
     stacked = stack_months(grid, paths)
     valid = np.isfinite(stacked).sum(axis=1)
     total = np.nansum(stacked, axis=1) if stacked.size else np.zeros(len(grid))
@@ -644,16 +712,27 @@ def step1_init_grid_and_data():
     print(f"Fixed-reference WorldPop density: {worldpop[0]}")
     grid["pop_density"] = cell_means(grid, worldpop[0], fill_value=0)
     for year in NEI_YEARS:
-        grid[f"ntl_viirs_{year}"], grid[f"n_months_{year}"] = annual_values(grid, VIIRS_DIR, year)
+        grid[f"ntl_viirs_{year}"], grid[f"n_months_{year}"] = annual_values(grid, VIIRS_SOURCE, year)
     grid = compute_grid_poi_features(grid, night, baseline, size)
     gc.collect()
     return grid, boundaries
 
 
-def main():
+def main(argv=None):
+    global VIIRS_SOURCE
+    parser = argparse.ArgumentParser(description="Experimental L_NE / NEI from VIIRS 2014–2025")
+    parser.add_argument("--manifest", type=Path,
+                        help="manifest_candidates.csv from backend.data.prepare_demo (province-clipped images)")
+    parser.add_argument("--model", choices=["rf", "ols"], default="rf")
+    args = parser.parse_args(argv)
+    if args.manifest:
+        VIIRS_SOURCE = ProvinceManifest.from_csv(args.manifest)
+        print(f"VIIRS images: {len(VIIRS_SOURCE.rows)} province images from {args.manifest}")
+    else:
+        print(f"VIIRS images: national rasters in {VIIRS_DIR}")
     print("EXPERIMENTAL ONLY: VIIRS 2014–2025, not official app data, no validated causal DiD")
     grid, boundaries = step1_init_grid_and_data()
-    grid = step2_spatial_residual_model(grid)
+    grid = step2_spatial_residual_model(grid, args.model)
     grid, did, months = step3_covid_natural_experiment(grid)
     step4_validate_and_export(grid, did, months, province_areas(boundaries))
 

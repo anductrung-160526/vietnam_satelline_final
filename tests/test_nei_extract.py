@@ -105,6 +105,45 @@ class ExtractTests(unittest.TestCase):
             self.assertEqual(result[0], 0)
             self.assertTrue(np.isnan(result[1]))
 
+    # ------------------------------------------------------------ province images
+    def test_province_images_overlap_counted_once(self):
+        grid = self.grid()
+        grid["province_code"] = ["01", "02"]
+        with tempfile.TemporaryDirectory() as directory:
+            # Each province image also keeps the neighbour's boundary pixels (value 99).
+            a = self.raster(directory, "01_viirs_2021-01.tif", np.array([[2, 2, 99, 99], [2, 2, 99, 99]]))
+            b = self.raster(directory, "02_viirs_2021-01.tif", np.array([[99, 99, 4, 4], [99, 99, 4, 4]]))
+            np.testing.assert_allclose(self.m.viirs_cell_means(grid, [(a, "01"), (b, "02")]), [2, 4])
+            # A missing province image leaves that province NaN for the month, not dark.
+            only_a = self.m.viirs_cell_means(grid, [(a, "01")])
+            self.assertEqual(only_a[0], 2)
+            self.assertTrue(np.isnan(only_a[1]))
+
+    def test_manifest_source(self):
+        grid = self.grid()
+        grid["province_code"] = ["01", "02"]
+        with tempfile.TemporaryDirectory() as directory:
+            rows = []
+            for month, (va, vb) in enumerate([(2, 4), (6, 8), (100, 0.2)], 1):
+                for code, value in (("01", va), ("02", vb)):
+                    path = self.raster(directory, f"{code}_viirs_2021-{month:02d}.tif", value)
+                    rows.append({"province_code": int(code), "province_name": code, "year": "2021",
+                                 "month": str(month), "source": "VIIRS", "path": str(path)})
+            rows.append({"province_code": "1", "province_name": "x", "year": "2010", "month": "",
+                         "source": "DMSP", "path": "ignored.tif"})
+            csv = Path(directory) / "manifest_candidates.csv"
+            pd.DataFrame(rows).to_csv(csv, index=False)
+            source = self.m.ProvinceManifest.from_csv(csv)
+            self.assertEqual(len(source.rows), 6)  # DMSP row dropped
+            self.assertEqual(len(self.m.monthly_files(source, "2021-02", "2021-03")), 2)
+            values, months = self.m.annual_values(grid, source, 2021)
+            # Median per province; 0.2 is below the 0.5 background, so it becomes 0.
+            np.testing.assert_allclose(values, [6, 4])
+            np.testing.assert_array_equal(months, [3, 3])
+            pd.DataFrame(rows + [rows[0]]).to_csv(csv, index=False)
+            with self.assertRaises(ValueError):
+                self.m.ProvinceManifest.from_csv(csv)
+
     # ------------------------------------------------------------ grid
     def test_land_grid_and_edge_cells(self):
         provinces = gpd.GeoDataFrame({"province_code": ["01", "02"], "province": ["A", "B"],
