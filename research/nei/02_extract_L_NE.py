@@ -1,0 +1,662 @@
+"""Experimental night-economy light (L_NE) and NEI, VIIRS 2014–2025 only. Not official app data.
+
+Definition (project NEI note):
+    NTL = L_res + L_road + L_ind + L_NE + ε
+    NEI = L_NE / NTL (share)  or  L_NE / area, population (intensity)
+
+What this script does, per 500 m cell and year:
+1. NTL = median of monthly VIIRS radiance (CLAUDE.md), after the 0.5 nW/cm²/sr
+   background and dropping pixels with cf_cvg < 2 when the raster carries cf_cvg.
+2. L_res + L_road: a model of light from population, road density and residential
+   area, trained only on pure residential cells (WorldPop density above a threshold,
+   no night POI, no non-NE source).
+3. L_ind: cells touching industry, ports, airports (and lit orchards in Binh Thuan,
+   Long An, Tien Giang) are masked; cells whose centre is at sea are not in the grid.
+4. L_NE = residual, only in unmasked cells with night POIs, and only where the
+   residual exceeds the out-of-fold 95th percentile of residuals on pure residential
+   cells. Everywhere else L_NE = 0.
+
+DMSP is deliberately not used (user decision 06/12/2026): no in-house calibration,
+no series crossing 2010 or 2013. COVID comparisons are descriptive, one national
+window for every province (user decision), not a validated causal DiD.
+
+Inputs, relative to the repository root:
+- data/worldpop/: exactly one population density raster (people/km², NOT counts).
+- data/ntl/viirs/: national monthly rasters; band 1 radiance, optional band 2 cf_cvg.
+  Names may be YYYY-MM, YYYY_MM, YYYYMM or EOG "SVDNB_npp_YYYYMMDD-YYYYMMDD_..._cYYYYMMDD...".
+- research/nei outputs of 01_fetch_data_config.py, GADM boundaries (ma_tinh, ten_tinh).
+"""
+import gc
+import importlib.util
+import json
+from pathlib import Path
+import re
+import warnings
+
+import geopandas as gpd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import rasterio
+import shapely
+from pyproj import Transformer
+from scipy.stats import pearsonr, spearmanr
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import KFold
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+_spec = importlib.util.spec_from_file_location("nte_config", HERE / "01_fetch_data_config.py")
+_config = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_config)
+PROJECT_CONFIG = _config.PROJECT_CONFIG
+CRS = PROJECT_CONFIG["CRS"]
+AREA_CRS = PROJECT_CONFIG["AREA_CRS"]
+NEI_YEARS = PROJECT_CONFIG["NEI_YEARS"]
+VIIRS_YEARS = PROJECT_CONFIG["VIIRS_YEARS"]
+BACKGROUND = PROJECT_CONFIG["VIIRS_BACKGROUND"]
+MIN_CLOUD_FREE_OBS = PROJECT_CONFIG["MIN_CLOUD_FREE_OBS"]
+PURE_MIN_POP = PROJECT_CONFIG["PURE_RESIDENTIAL_MIN_POP_DENSITY"]
+RESIDUAL_QUANTILE = PROJECT_CONFIG["RESIDUAL_QUANTILE"]
+WORLDPOP_DIR = ROOT / "data/worldpop"
+VIIRS_DIR = ROOT / "data/ntl/viirs"
+OUTPUT_DIR = ROOT / _config.OUTPUT_DIR
+BOUNDARIES_PATH = _config.DEFAULT_BOUNDARIES
+FEATURES = ["pop_density", "road_density", "residential_area"]
+MASK_COLUMNS = ["has_industrial", "has_port", "has_airport", "has_lit_agriculture"]
+MIN_TRAIN_CELLS = 10
+CHECK_PROVINCES = {"01": "Ha Noi", "79": "Ho Chi Minh City"}
+
+
+# ---------------------------------------------------------------- file names
+
+_CREATION_STAMP = re.compile(r"_c\d{6,14}")
+_RANGE = re.compile(r"(?<!\d)(20\d{2})(0[1-9]|1[0-2])(\d{2})-(20\d{2})(0[1-9]|1[0-2])(\d{2})(?!\d)")
+_MONTH_SEP = re.compile(r"(?<!\d)(20\d{2})[-_](0[1-9]|1[0-2])(?!\d)")
+_MONTH_COMPACT = re.compile(r"(?<!\d)(20\d{2})(0[1-9]|1[0-2])(?!\d)")
+_YEAR = re.compile(r"(?:(?<!\d)|(?<=F\d\d))(20\d{2})(?!\d)")
+
+
+def parse_period(path):
+    """(year, month) of a raster from its name; month 0 = annual; None = unknown.
+
+    EOG creation stamps (_cYYYYMM...) are ignored. A YYYYMMDD-YYYYMMDD range is
+    monthly when it stays inside one month and annual when it spans Jan–Dec.
+    """
+    stem = _CREATION_STAMP.sub("", Path(path).name.split(".")[0])
+    match = _RANGE.search(stem)
+    if match:
+        y1, m1, _, y2, m2, _ = (int(g) for g in match.groups())
+        if (y1, m1) == (y2, m2):
+            return y1, m1
+        if y1 == y2 and (m1, m2) == (1, 12):
+            return y1, 0
+        return None
+    for pattern in (_MONTH_SEP, _MONTH_COMPACT):
+        found = {(int(y), int(m)) for y, m in pattern.findall(stem)}
+        if len(found) == 1:
+            return found.pop()
+        if len(found) > 1:
+            raise ValueError(f"Ambiguous months in raster name: {path}")
+    years = {int(y) for y in _YEAR.findall(stem)}
+    if len(years) == 1:
+        return years.pop(), 0
+    if len(years) > 1:
+        raise ValueError(f"Ambiguous years in raster name: {path}")
+    return None
+
+
+def raster_files(directory):
+    return sorted(p for p in Path(directory).glob("*") if p.suffix.lower() in {".tif", ".tiff"})
+
+
+def monthly_files(directory, start, end):
+    lower, upper = int(start.replace("-", "")), int(end.replace("-", ""))
+    selected = {}
+    for path in raster_files(directory):
+        period = parse_period(path)
+        if period is None or period[1] == 0:
+            continue
+        key = period[0] * 100 + period[1]
+        if lower <= key <= upper:
+            if key in selected:
+                raise ValueError(f"Multiple national rasters for month {key}")
+            selected[key] = path
+    return [selected[k] for k in sorted(selected)]
+
+
+def annual_files(directory, year):
+    return [p for p in raster_files(directory) if parse_period(p) == (year, 0)]
+
+
+# ---------------------------------------------------------------- grid
+
+def grid_geometry(grid):
+    """(x0, y0, size) of the regular grid the cells were cut from."""
+    first = grid.iloc[0]
+    minx, miny, maxx, _ = first.geometry.bounds
+    size = maxx - minx
+    return minx - first["col"] * size, miny - first["row"] * size, size
+
+
+def create_grid(bounds, cell_size, crs, prefix, origin=None):
+    """All cells of a regular grid inside bounds, aligned on origin (default: bounds)."""
+    x0, y0 = origin if origin is not None else bounds[:2]
+    minx, miny, maxx, maxy = bounds
+    c0, c1 = int(np.floor((minx - x0) / cell_size)), int(np.ceil((maxx - x0) / cell_size))
+    r0, r1 = int(np.floor((miny - y0) / cell_size)), int(np.ceil((maxy - y0) / cell_size))
+    cols, rows = np.meshgrid(np.arange(c0, c1), np.arange(r0, r1), indexing="ij")
+    cols, rows = cols.ravel(), rows.ravel()
+    xs, ys = x0 + cols * cell_size, y0 + rows * cell_size
+    ids = np.char.add(np.char.add(f"{prefix}_", cols.astype(str)), np.char.add("_", rows.astype(str)))
+    return gpd.GeoDataFrame({"grid_id": ids, "col": cols, "row": rows},
+                            geometry=shapely.box(xs, ys, xs + cell_size, ys + cell_size), crs=crs)
+
+
+def create_land_grid(boundaries, cell_size, crs, prefix):
+    """Cells around each land polygon only, not the whole bounding box (islands far
+    offshore would otherwise add millions of empty cells)."""
+    projected = boundaries.to_crs(crs)
+    total = projected.total_bounds
+    origin = (np.floor(total[0] / cell_size) * cell_size, np.floor(total[1] / cell_size) * cell_size)
+    parts = projected.geometry.explode(index_parts=False)
+    pieces = [create_grid(part.bounds, cell_size, crs, prefix, origin) for part in parts if not part.is_empty]
+    grid = pd.concat(pieces, ignore_index=True).drop_duplicates("grid_id").reset_index(drop=True)
+    return gpd.GeoDataFrame(grid, geometry="geometry", crs=crs)
+
+
+def assign_province_to_grid(grid, boundaries):
+    """Keep cells whose centre is inside a province (sea-centred cells are dropped).
+
+    Adds inside_fraction and edge_cell: cells partly outside Vietnam's land polygons
+    (coast or national border) are flagged for separate checks (boat light blooms
+    into coastal cells).
+    """
+    boundaries = boundaries.to_crs(grid.crs)
+    keep = [c for c in ("province_code", "province") if c in boundaries]
+    centres = gpd.GeoDataFrame(grid[["grid_id"]], geometry=grid.geometry.centroid, crs=grid.crs)
+    joined = gpd.sjoin(centres, boundaries[keep + ["geometry"]], how="inner", predicate="intersects")
+    joined = joined.sort_values(keep).drop_duplicates("grid_id").set_index("grid_id")
+    result = grid[grid["grid_id"].isin(joined.index)].copy()
+    for column in keep:
+        result[column] = result["grid_id"].map(joined[column])
+    land = shapely.union_all(boundaries.geometry.to_numpy())
+    result = result.reset_index(drop=True)
+    edge = np.zeros(len(result), dtype=bool)
+    edge[result.sindex.query(land.boundary, predicate="intersects")] = True
+    fraction = np.ones(len(result))
+    if edge.any():
+        cells = result.geometry.to_numpy()[edge]
+        fraction[edge] = shapely.area(shapely.intersection(cells, land)) / shapely.area(cells)
+    result["inside_fraction"] = fraction
+    result["edge_cell"] = fraction < 0.999
+    return result.reset_index(drop=True)
+
+
+# ---------------------------------------------------------------- rasters
+
+_PIXEL_CACHE = {}
+
+
+def _pixel_cell_index(grid, crs, transform, shape):
+    """Cell index (or -1) for each pixel centre; cached per raster geometry."""
+    x0, y0, size = grid_geometry(grid)
+    key = (id(grid), len(grid), x0, y0, size, str(crs), tuple(transform)[:6], shape)
+    if key in _PIXEL_CACHE:
+        return _PIXEL_CACHE[key]
+    rows, cols = np.indices(shape)
+    px = transform.c + (cols + 0.5) * transform.a + (rows + 0.5) * transform.b
+    py = transform.f + (cols + 0.5) * transform.d + (rows + 0.5) * transform.e
+    if crs is None:
+        raise ValueError("Raster missing CRS")
+    if rasterio.crs.CRS.from_user_input(crs) != rasterio.crs.CRS.from_user_input(grid.crs):
+        px, py = Transformer.from_crs(crs, grid.crs, always_xy=True).transform(px, py)
+    gcol = np.floor((np.asarray(px) - x0) / size).astype(np.int64).ravel()
+    grow = np.floor((np.asarray(py) - y0) / size).astype(np.int64).ravel()
+    lookup = pd.Series(np.arange(len(grid)), index=pd.MultiIndex.from_arrays([grid["col"], grid["row"]]))
+    index = lookup.reindex(pd.MultiIndex.from_arrays([gcol, grow])).fillna(-1).to_numpy(np.int64)
+    _PIXEL_CACHE.clear()
+    _PIXEL_CACHE[key] = index
+    return index
+
+
+def read_radiance(path, background=0.0, min_cloud_free=None):
+    """Band 1 radiance as float with NaN for NoData, background set to 0, and cloudy
+    pixels (band "cf_cvg" below min_cloud_free) set to NaN. Returns (array, src meta, cloud_filtered)."""
+    with rasterio.open(path) as src:
+        values = src.read(1, masked=True).astype("float64").filled(np.nan)
+        cloud_filtered = False
+        if min_cloud_free is not None and src.count >= 2 and (src.descriptions[1] or "").lower() == "cf_cvg":
+            cloud = src.read(2, masked=True).astype("float64").filled(np.nan)
+            values[~(cloud >= min_cloud_free)] = np.nan
+            cloud_filtered = True
+        meta = (src.crs, src.transform, (src.height, src.width))
+    values[values < 0] = np.nan
+    if background:
+        values[values < background] = 0.0
+    return values, meta, cloud_filtered
+
+
+def cell_means(grid, path, background=0.0, min_cloud_free=None, fill_value=np.nan):
+    """Mean of valid pixel centres per cell (NaN = no valid pixel, not darkness)."""
+    values, (crs, transform, shape), _ = read_radiance(path, background, min_cloud_free)
+    index = _pixel_cell_index(grid, crs, transform, shape)
+    flat = values.ravel()
+    ok = (index >= 0) & np.isfinite(flat)
+    total = np.bincount(index[ok], weights=flat[ok], minlength=len(grid))
+    count = np.bincount(index[ok], minlength=len(grid))
+    means = np.divide(total, count, out=np.full(len(grid), np.nan), where=count > 0)
+    return np.where(np.isfinite(means), means, fill_value)
+
+
+def viirs_cell_means(grid, path):
+    return cell_means(grid, path, background=BACKGROUND, min_cloud_free=MIN_CLOUD_FREE_OBS)
+
+
+def stack_months(grid, paths):
+    """(cells × months) array of monthly cell means."""
+    if not paths:
+        return np.full((len(grid), 0), np.nan)
+    return np.column_stack([viirs_cell_means(grid, p) for p in paths])
+
+
+def annual_values(grid, directory, year):
+    """Annual NTL per cell = median of observed months (CLAUDE.md: ntl_annual).
+
+    An annual raster is used only when the year has no monthly raster at all.
+    Returns (values, n_months_valid_per_cell).
+    """
+    months = monthly_files(directory, f"{year}-01", f"{year}-12")
+    if months:
+        if len(months) != 12:
+            print(f"[WARN] {year}: {len(months)}/12 monthly rasters")
+        stacked = stack_months(grid, months)
+        valid = np.isfinite(stacked).sum(axis=1)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN cells
+            median = np.nanmedian(stacked, axis=1)
+        return np.where(valid > 0, median, np.nan), valid
+    annual = annual_files(directory, year)
+    if len(annual) > 1:
+        raise ValueError(f"Ambiguous annual national rasters for {year}: {annual}")
+    if annual:
+        print(f"[WARN] {year}: no monthly raster, using annual {annual[0].name}")
+        values = viirs_cell_means(grid, annual[0])
+        return values, np.where(np.isfinite(values), 12, 0)
+    return np.full(len(grid), np.nan), np.zeros(len(grid), dtype=int)
+
+
+# ---------------------------------------------------------------- features
+
+def compute_grid_poi_features(grid, night_pois, baseline_pois, cell_size_m):
+    result = grid.copy()
+    area_km2 = (cell_size_m / 1000) ** 2
+    night = night_pois.to_crs(grid.crs).reset_index(drop=True).copy()
+    baseline = baseline_pois.to_crs(grid.crs).reset_index(drop=True)
+    for column in _config.TAG_COLUMNS:
+        if column not in baseline:
+            baseline[column] = None
+    night.geometry = night.geometry.representative_point()
+
+    def counts(features):
+        if features.empty:
+            return np.zeros(len(result))
+        joined = gpd.sjoin(result[["grid_id", "geometry"]], features[["geometry"]],
+                           how="inner", predicate="intersects")
+        return result["grid_id"].map(joined.groupby("grid_id").size()).fillna(0).to_numpy()
+
+    def selected(selection):
+        if baseline.empty:
+            return baseline
+        return baseline[baseline.apply(lambda row: _config._matches(row, selection), axis=1)]
+
+    if night.empty:
+        result["night_poi_count"] = 0.0
+    else:
+        joined = gpd.sjoin(result[["grid_id", "geometry"]], night[["geometry"]],
+                           how="inner", predicate="intersects")
+        # A POI on a cell edge is counted once.
+        joined = joined.sort_values("grid_id").drop_duplicates("index_right")
+        result["night_poi_count"] = result["grid_id"].map(joined.groupby("grid_id").size()).fillna(0)
+    result["night_poi_density"] = result["night_poi_count"] / area_km2
+    residential = selected(_config.RESIDENTIAL_TAGS)
+    roads = selected(_config.ROAD_TAGS)
+    result["residential_count"] = counts(residential)
+    for name, sources in _config.NON_NE_SOURCES.items():
+        result[f"has_{name}"] = counts(selected(sources)) > 0
+    if "province_code" in result:
+        result["has_lit_agriculture"] &= result["province_code"].isin(_config.LIT_AGRICULTURE_PROVINCES)
+    else:
+        print("[WARN] grid has no province_code; lit-agriculture mask disabled")
+        result["has_lit_agriculture"] = False
+    result["masked_non_ne"] = result[MASK_COLUMNS].any(axis=1)
+    for name, features, measure in [("road_density", roads, "length"),
+                                     ("residential_area", residential, "area")]:
+        if measure == "area":
+            features = features[features.geometry.geom_type.isin(["Polygon", "MultiPolygon"])]
+        if features.empty:
+            result[name] = 0.0
+            continue
+        clipped = gpd.overlay(result[["grid_id", "geometry"]], features[["geometry"]],
+                              how="intersection", keep_geom_type=False)
+        clipped["value"] = getattr(clipped.geometry, measure)
+        result[name] = result["grid_id"].map(clipped.groupby("grid_id")["value"].sum()).fillna(0)
+        if name == "road_density":
+            result[name] /= 1000 * area_km2  # km of road per km²
+    return result
+
+
+def pure_residential(grid):
+    """Cells that light up only from homes and streets: populated, no night POI,
+    no industry/port/airport/lit orchard."""
+    return ((grid["pop_density"] >= PURE_MIN_POP) & (grid["night_poi_count"] == 0)
+            & ~grid["masked_non_ne"].astype(bool))
+
+
+# ---------------------------------------------------------------- residual model
+
+def _model(model_type):
+    if model_type == "ols":
+        return LinearRegression()
+    return RandomForestRegressor(n_estimators=100, max_depth=12, random_state=42, n_jobs=-1)
+
+
+def spatial_residual(grid, years, prefix, model_type="rf", quantile=RESIDUAL_QUANTILE):
+    """Estimate L_res+L_road and L_NE per cell and year.
+
+    Columns added per year:
+      l_res_road_Y   model prediction (homes + street lighting)
+      l_ne_Y         night-economy light (see module docstring); 0 outside NE cells
+      l_ne_unmasked_Y  same rule without the non-NE mask (before/after comparison)
+      l_ne_legacy_Y  old rule max(0, residual) in every cell (shows the inflation)
+      extrapolated_Y features outside the training range (model is extrapolating)
+    Diagnostics are returned in grid.attrs["residual_diagnostics"].
+    """
+    if model_type not in {"rf", "ols"}:
+        raise ValueError("model_type must be rf or ols")
+    features = grid[FEATURES].replace([np.inf, -np.inf], np.nan).fillna(0).to_numpy(dtype=float)
+    pure = pure_residential(grid).to_numpy()
+    poi = (grid["night_poi_count"] > 0).to_numpy()
+    masked = grid["masked_non_ne"].astype(bool).to_numpy()
+    diagnostics = []
+    for year in years:
+        actual = grid[f"{prefix}_{year}"].to_numpy(dtype=float)
+        valid = np.isfinite(actual) & (actual >= 0)
+        train = pure & valid
+        for column in ("l_res_road", "l_ne", "l_ne_unmasked", "l_ne_legacy"):
+            grid[f"{column}_{year}"] = np.nan
+        grid[f"extrapolated_{year}"] = False
+        row = {"year": year, "train_cells": int(train.sum())}
+        if "province_code" in grid:
+            row["train_cells_by_province"] = (grid.loc[train, "province_code"].value_counts().sort_index().to_dict())
+        if train.sum() < MIN_TRAIN_CELLS:
+            print(f"[WARN] {year}: {train.sum()} pure residential cells (< {MIN_TRAIN_CELLS}); residual unavailable")
+            diagnostics.append(row)
+            continue
+        x_train, y_train = features[train], actual[train]
+        oof = np.full(len(y_train), np.nan)
+        for fit_idx, test_idx in KFold(5, shuffle=True, random_state=42).split(x_train):
+            oof[test_idx] = _model(model_type).fit(x_train[fit_idx], y_train[fit_idx]).predict(x_train[test_idx])
+        oof_residual = y_train - oof
+        threshold = float(np.quantile(oof_residual, quantile))
+        ss_tot = float(((y_train - y_train.mean()) ** 2).sum())
+        row.update({"oof_r2": 1 - float((oof_residual ** 2).sum()) / ss_tot if ss_tot > 0 else np.nan,
+                    "oof_rmse": float(np.sqrt((oof_residual ** 2).mean())),
+                    "residual_threshold": threshold, "quantile": quantile, "model": model_type})
+        model = _model(model_type).fit(x_train, y_train)
+        predicted = np.maximum(0, model.predict(features))
+        residual = actual - predicted
+        significant = valid & poi & (residual > threshold)
+        lo, hi = x_train.min(axis=0), x_train.max(axis=0)
+        extrapolated = ((features < lo) | (features > hi)).any(axis=1)
+        grid[f"l_res_road_{year}"] = np.where(valid, predicted, np.nan)
+        grid[f"l_ne_{year}"] = np.where(valid, np.where(significant & ~masked, residual, 0.0), np.nan)
+        grid[f"l_ne_unmasked_{year}"] = np.where(valid, np.where(significant, residual, 0.0), np.nan)
+        grid[f"l_ne_legacy_{year}"] = np.where(valid, np.maximum(0, residual), np.nan)
+        grid[f"extrapolated_{year}"] = extrapolated & valid
+        row["extrapolated_cells"] = int((extrapolated & valid).sum())
+        row["ne_cells"] = int((significant & ~masked).sum())
+        diagnostics.append(row)
+    grid.attrs["residual_diagnostics"] = diagnostics
+    return grid
+
+
+def step2_spatial_residual_model(g2, model_type="rf"):
+    g2 = spatial_residual(g2, NEI_YEARS, "ntl_viirs", model_type)
+    gc.collect()
+    return g2
+
+
+# ---------------------------------------------------------------- COVID
+
+def _period_mean(grid, period):
+    paths = monthly_files(VIIRS_DIR, period["start"], period["end"])
+    stacked = stack_months(grid, paths)
+    valid = np.isfinite(stacked).sum(axis=1)
+    total = np.nansum(stacked, axis=1) if stacked.size else np.zeros(len(grid))
+    return np.divide(total, valid, out=np.full(len(grid), np.nan), where=valid > 0), valid, len(paths)
+
+
+def step3_covid_natural_experiment(grid):
+    """Excess RELATIVE decline of night-POI cells over pure residential cells.
+
+    One national lockdown window for every province (user decision); the baseline is
+    the same calendar months of 2019. Months/pixels with cf_cvg < 2 are dropped.
+    """
+    base, base_valid, base_files = _period_mean(grid, PROJECT_CONFIG["COVID_BASELINE"])
+    lock, lock_valid, lock_files = _period_mean(grid, PROJECT_CONFIG["COVID_LOCKDOWN"])
+    if base_files == 0 or lock_files == 0:
+        raise ValueError("Monthly observations required in both COVID periods; no annual fallback")
+    print(f"COVID rasters: baseline={base_files}, lockdown={lock_files}")
+    grid["ntl_baseline_covid"], grid["ntl_lockdown"] = base, lock
+    grid["covid_baseline_months"], grid["covid_lockdown_months"] = base_valid, lock_valid
+    with np.errstate(divide="ignore", invalid="ignore"):
+        grid["decline_pct"] = np.where(base > 0, (base - lock) / base * 100, np.nan)
+    valid = np.isfinite(grid["decline_pct"])
+    eligible = valid & (grid["night_poi_density"] > 0) & ~grid["masked_non_ne"].astype(bool)
+    positive = grid.loc[eligible, "night_poi_density"]
+    cutoff = positive.quantile(0.8) if len(positive) else np.inf
+    treatment = eligible & (grid["night_poi_density"] >= cutoff)
+    control = valid & pure_residential(grid)
+    if not treatment.any() or not control.any():
+        raise ValueError("Observed Treatment and Control cells are both required")
+    grid["did_group"] = np.where(treatment, "Treatment", np.where(control, "Control", "Other"))
+    control_mean = grid.loc[control, "decline_pct"].mean()
+    # Signed excess decline in percentage points; negative effects are kept.
+    grid["l_ne_covid"] = np.where(treatment, grid["decline_pct"] - control_mean, np.nan)
+    rows = []
+    for name, mask in [("Treatment", treatment), ("Control", control)]:
+        rows.append({"group": name, "n_cells": int(mask.sum()),
+                     "mean_ntl_baseline_covid": grid.loc[mask, "ntl_baseline_covid"].mean(),
+                     "mean_ntl_lockdown": grid.loc[mask, "ntl_lockdown"].mean(),
+                     "mean_decline_pct": grid.loc[mask, "decline_pct"].mean(),
+                     "excess_decline_pp": grid.loc[mask, "decline_pct"].mean() - control_mean,
+                     "baseline_period": "{start}..{end}".format(**PROJECT_CONFIG["COVID_BASELINE"]),
+                     "lockdown_period": "{start}..{end}".format(**PROJECT_CONFIG["COVID_LOCKDOWN"]),
+                     "baseline_rasters": base_files, "lockdown_rasters": lock_files,
+                     "interpretation": "Descriptive difference in relative declines, one national window; "
+                                       "not a validated causal DiD (parallel trends untested)"})
+    months = None
+    if "province_code" in grid:
+        months = grid.groupby("province_code")[["covid_baseline_months", "covid_lockdown_months"]].mean().reset_index()
+    gc.collect()
+    return grid, pd.DataFrame(rows), months
+
+
+def covid_correlation(grid, year=2021):
+    """Correlate RELATIVE quantities, and partial out brightness, so that bright
+    cells do not create a correlation by scale alone."""
+    share = grid[f"l_ne_{year}"] / grid[f"ntl_viirs_{year}"].where(grid[f"ntl_viirs_{year}"] > 0)
+    mask = (grid["did_group"] == "Treatment") & np.isfinite(share) & np.isfinite(grid["l_ne_covid"])
+    out = {"n_pairs": int(mask.sum()), "pearson_r_share": np.nan,
+           "spearman_rho_share": np.nan, "partial_r_given_log_ntl": np.nan}
+    x, y = share[mask].to_numpy(), grid.loc[mask, "l_ne_covid"].to_numpy()
+    if len(x) < 3 or np.allclose(x, x[0]) or np.allclose(y, y[0]):
+        print("[WARN] Correlation unavailable: insufficient paired cells or zero variance")
+        return out
+    out["pearson_r_share"] = float(pearsonr(x, y).statistic)
+    out["spearman_rho_share"] = float(spearmanr(x, y).statistic)
+    control = np.log1p(grid.loc[mask, "ntl_baseline_covid"].to_numpy()).reshape(-1, 1)
+    rx = x - LinearRegression().fit(control, x).predict(control)
+    ry = y - LinearRegression().fit(control, y).predict(control)
+    if rx.std() > 0 and ry.std() > 0:
+        out["partial_r_given_log_ntl"] = float(pearsonr(rx, ry).statistic)
+    return out
+
+
+# ---------------------------------------------------------------- aggregation
+
+def province_areas(boundaries):
+    """Natural area per province in EPSG:6933 (CLAUDE.md)."""
+    frame = boundaries.to_crs(AREA_CRS)
+    return pd.Series(frame.geometry.area.to_numpy() / 1e6, index=frame["province_code"].to_numpy())
+
+
+def aggregate_province_yearly(grid, years, prefix, source, areas=None, cell_size_m=500):
+    """One row per province_code + year (month = 0). NEI = sum L_NE / sum NTL."""
+    cell_km2 = (cell_size_m / 1000) ** 2
+    rows = []
+    for year in years:
+        ntl = f"{prefix}_{year}"
+        valid = np.isfinite(grid[ntl]) & np.isfinite(grid[f"l_ne_{year}"])
+        frame = grid.loc[valid].assign(
+            population=grid.loc[valid, "pop_density"] * cell_km2,
+            poi_cell=grid.loc[valid, "night_poi_count"] > 0)
+        sums = {"ntl_sum": (ntl, "sum"), "l_ne": (f"l_ne_{year}", "sum"),
+                "l_ne_unmasked": (f"l_ne_unmasked_{year}", "sum"),
+                "l_ne_legacy": (f"l_ne_legacy_{year}", "sum"),
+                "l_res_road": (f"l_res_road_{year}", "sum"),
+                "population": ("population", "sum"), "n_cells": (ntl, "size"),
+                "n_poi_cells": ("poi_cell", "sum"), "n_masked_cells": ("masked_non_ne", "sum"),
+                "n_edge_cells": ("edge_cell", "sum"),
+                "n_extrapolated_cells": (f"extrapolated_{year}", "sum")}
+        if f"n_months_{year}" in frame:
+            sums["mean_months_used"] = (f"n_months_{year}", "mean")
+        grouped = frame.groupby(["province_code", "province"]).agg(**sums).reset_index()
+        ntl_sum = grouped["ntl_sum"].where(grouped["ntl_sum"] > 0)
+        grouped["nei"] = grouped["l_ne"] / ntl_sum
+        grouped["nei_unmasked"] = grouped["l_ne_unmasked"] / ntl_sum
+        grouped["nei_legacy"] = grouped["l_ne_legacy"] / ntl_sum
+        if areas is not None:
+            grouped["area_km2"] = grouped["province_code"].map(areas)
+            grouped["l_ne_density"] = grouped["l_ne"] / grouped["area_km2"]
+        grouped["l_ne_per_1k_pop"] = grouped["l_ne"] / grouped["population"].where(grouped["population"] > 0) * 1000
+        grouped["year"], grouped["month"], grouped["period"] = year, 0, str(year)
+        grouped["frequency"], grouped["source"] = "annual", source
+        rows.append(grouped)
+    return pd.concat(rows, ignore_index=True)
+
+
+def mask_comparison(final):
+    """NEI before and after masking non-NE light; flags large drops in Ha Noi / HCMC."""
+    table = final[["province_code", "province", "year", "nei_unmasked", "nei"]].copy()
+    table["nei_change_pct"] = (table["nei"] - table["nei_unmasked"]) / table["nei_unmasked"].where(table["nei_unmasked"] > 0) * 100
+    warnings_ = []
+    for code, name in CHECK_PROVINCES.items():
+        drop = table.loc[table["province_code"] == code, "nei_change_pct"]
+        if len(drop) and drop.mean() < -50:
+            warnings_.append(f"{name}: masking lowers NEI by {-drop.mean():.0f}% on average — review masks before changing tier")
+    for message in warnings_:
+        print(f"[WARN] {message}")
+    return table, warnings_
+
+
+# ---------------------------------------------------------------- outputs
+
+def plot_results(final, did):
+    colors = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
+    styles = ["-", "--", "-.", ":", (0, (3, 1, 1, 1))]
+    if not final.empty and final["nei"].notna().any():
+        top = sorted(final.groupby("province")["nei"].mean().nlargest(5).index)
+        fig, ax = plt.subplots(figsize=(12, 6), layout="constrained")
+        for i, province in enumerate(top):
+            series = final[final["province"] == province].set_index("year")["nei"].reindex(NEI_YEARS)
+            ax.plot(series, label=province, color=colors[i], linestyle=styles[i], marker="o", markersize=8, linewidth=2)
+        ax.set(title="Experimental NEI (VIIRS) — top 5 provinces by mean NEI",
+               xlabel="Year", ylabel="NEI (night-economy light / NTL)", ylim=(0, 1.05))
+        ax.grid(axis="y", color="#e0e0df", linewidth=0.5)
+        ax.legend(loc="upper left", bbox_to_anchor=(1, 1))
+        fig.savefig(OUTPUT_DIR / f"nei_trend_top5_provinces_{NEI_YEARS[0]}_{NEI_YEARS[-1]}.png", dpi=160)
+        plt.close(fig)
+    fig, ax = plt.subplots(figsize=(9, 5), layout="constrained")
+    bars = ax.bar(did["group"], did["mean_decline_pct"], color=colors[:2], width=0.45, label=did["group"].tolist())
+    for bar, hatch in zip(bars, ["/", "\\"]):
+        bar.set_hatch(hatch)
+    ax.bar_label(bars, fmt="%.3g", padding=5)
+    ax.axhline(0, color="#52514e", linewidth=0.7)
+    ax.set(title="COVID-period relative decline — Treatment vs Control",
+           ylabel="Mean decline vs same months 2019 (%)")
+    ax.legend()
+    fig.savefig(OUTPUT_DIR / "did_covid_treatment_vs_control.png", dpi=160)
+    plt.close(fig)
+
+
+def step4_validate_and_export(g2, did, covid_months=None, areas=None):
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    correlation = covid_correlation(g2) if {"l_ne_2021", "did_group", "l_ne_covid"} <= set(g2) else {}
+    for key, value in correlation.items():
+        did[key] = value
+    final = aggregate_province_yearly(g2, NEI_YEARS, "ntl_viirs", "VIIRS", areas).sort_values(["province_code", "year"])
+    final["research_status"] = "EXPERIMENTAL_NOT_OFFICIAL_APP_DATA"
+    final["series_warning"] = "VIIRS only; static reference OSM/WorldPop; grid-scale boundary approximation"
+    comparison, warnings_ = mask_comparison(final)
+    final.to_csv(OUTPUT_DIR / "final_nei_province_yearly.csv", index=False, encoding="utf-8-sig")
+    comparison.to_csv(OUTPUT_DIR / "nei_mask_comparison.csv", index=False, encoding="utf-8-sig")
+    did.to_csv(OUTPUT_DIR / "did_covid_results.csv", index=False, encoding="utf-8-sig")
+    if covid_months is not None:
+        covid_months.to_csv(OUTPUT_DIR / "covid_months_by_province.csv", index=False, encoding="utf-8-sig")
+    diagnostics = g2.attrs.get("residual_diagnostics", [])
+    metadata = {
+        "years": NEI_YEARS, "source": "VIIRS only (no DMSP, no in-house calibration)",
+        "annual_value": "median of monthly cell means", "background_threshold": BACKGROUND,
+        "cloud_filter": f"pixels with cf_cvg < {MIN_CLOUD_FREE_OBS} dropped when band 2 is cf_cvg",
+        "pure_residential": f"pop_density >= {PURE_MIN_POP}/km², no night POI, not masked",
+        "l_res_road": "model of homes + street light from " + ", ".join(FEATURES),
+        "l_ne_rule": f"residual > out-of-fold q{RESIDUAL_QUANTILE:g} threshold, only in unmasked night-POI cells; else 0",
+        "masks": {name: tags for name, tags in _config.NON_NE_SOURCES.items()},
+        "lit_agriculture_provinces": sorted(_config.LIT_AGRICULTURE_PROVINCES),
+        "sea": "cells centred at sea are excluded; edge_cell flags coast/border cells",
+        "covid": {"baseline": PROJECT_CONFIG["COVID_BASELINE"], "lockdown": PROJECT_CONFIG["COVID_LOCKDOWN"],
+                  "window": "one national window for all provinces (user decision)"},
+        "covariates": "Static reference WorldPop density and current OSM, not historical covariates",
+        "residual_diagnostics": diagnostics, "correlation": correlation, "warnings": warnings_,
+    }
+    (OUTPUT_DIR / "nei_experimental_metadata.json").write_text(
+        json.dumps(metadata, indent=2, ensure_ascii=False, default=float), encoding="utf-8")
+    plot_results(final, did)
+    gc.collect()
+    return final, did
+
+
+def step1_init_grid_and_data():
+    night = gpd.read_file(ROOT / _config.NIGHT_POIS_PATH).to_crs(CRS)
+    baseline = gpd.read_file(ROOT / _config.BASELINE_POIS_PATH).to_crs(CRS)
+    boundaries = _config.load_boundaries(BOUNDARIES_PATH, CRS)
+    size = PROJECT_CONFIG["GRID_500M"]["width"]
+    grid = assign_province_to_grid(create_land_grid(boundaries, size, CRS, "g500m"), boundaries)
+    print(f"Grid: {len(grid)} cells of {size} m on land")
+    worldpop = raster_files(WORLDPOP_DIR)
+    if len(worldpop) != 1:
+        raise ValueError("Provide exactly one reference WorldPop density raster in data/worldpop/")
+    print(f"Fixed-reference WorldPop density: {worldpop[0]}")
+    grid["pop_density"] = cell_means(grid, worldpop[0], fill_value=0)
+    for year in NEI_YEARS:
+        grid[f"ntl_viirs_{year}"], grid[f"n_months_{year}"] = annual_values(grid, VIIRS_DIR, year)
+    grid = compute_grid_poi_features(grid, night, baseline, size)
+    gc.collect()
+    return grid, boundaries
+
+
+def main():
+    print("EXPERIMENTAL ONLY: VIIRS 2014–2025, not official app data, no validated causal DiD")
+    grid, boundaries = step1_init_grid_and_data()
+    grid = step2_spatial_residual_model(grid)
+    grid, did, months = step3_covid_natural_experiment(grid)
+    step4_validate_and_export(grid, did, months, province_areas(boundaries))
+
+
+if __name__ == "__main__":
+    main()

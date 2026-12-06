@@ -1,0 +1,9 @@
+# Thư viện cho mã thực nghiệm NEI (research/nei), không cần cho app.
+geopandas
+rasterio
+osmium
+scikit-learn
+scipy
+matplotlib
+pyproj
+shapely>=2

@@ -1,4 +1,4 @@
-# Tình trạng dự án — cập nhật 30/11/2026
+# Tình trạng dự án — cập nhật 06/12/2026
 
 Tệp này cố ý NGẮN. Nó để một phiên làm việc mới đọc trong vài giây rồi bắt tay ngay,
 không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
@@ -10,8 +10,26 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
   ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
-- 195 test pass.
+- 220 test pass (06/12, gồm 20 test NEI mới).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
+
+## Vừa xong (06/12): mã thực nghiệm tách ánh sáng kinh tế đêm (NEI)
+
+`research/nei/01_fetch_data_config.py` và `research/nei/02_extract_L_NE.py`, test ở
+`tests/test_nei_fetch.py`, `tests/test_nei_extract.py`. Sửa theo `docs/PROMPT_SUA_NEI.md`.
+**Thực nghiệm, không vào bảng chính thức**; ghi ra `data_processed/experimental_nei/`.
+
+Quyết định của người dùng (06/12):
+- Phần dư: chỉ nhận ở ô có POI đêm, vượt phân vị 95 của phần dư out-of-fold trên ô nhà ở thuần.
+- Che vườn cây (thanh long) như L_ind ở Bình Thuận, Long An, Tiền Giang (mã 60, 80, 82).
+  **Đây là mở rộng định nghĩa** so với ghi chú NEI — phải báo với cô.
+- Chỉ VIIRS 2014–2025; bỏ hiệu chỉnh tuyến tính tự viết, không dùng DMSP.
+- COVID: **một khung giãn cách chung cho cả nước** (07–09/2021), mốc nền cùng tháng 2019.
+
+Còn treo: chưa chạy trên dữ liệu thật; mã đọc **ảnh VIIRS toàn quốc theo tháng**, còn ổ
+`E:\SatelliteData` đang giữ ảnh **cắt theo tỉnh** — cần ghép (mosaic) hoặc tải ảnh quốc gia.
+Thiếu WorldPop (một ảnh mật độ người/km²) và OSM PBF. Chạy: `python research/nei/01_fetch_data_config.py`
+rồi `python research/nei/02_extract_L_NE.py`; xem `nei_mask_comparison.csv` trước khi tin số.
 
 ## Vừa xong (30/11)
 
