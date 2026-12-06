@@ -40,6 +40,11 @@ Quyết định của người dùng (06/12):
     (ô thưa dân như Cần Giờ không còn bị gắn cờ). Thêm `extrapolated_poi_cells`.
   - Sửa A cần tệp POI mới có cột `strict`: xoá `osm_*_pois_vn.gpkg` rồi chạy lại bước 1;
     tệp cũ vẫn chạy nhưng in [WARN] và chỉ loại ô có POI strict.
+  - Chạy thử lại sau sửa (HN + HCM 2021, OLS, strict, tệp POI mới): nei 0,51% / 1,86%;
+    huấn luyện 16.799 ô, bỏ 596 ô sáng bất thường còn 16.203; oof_r2 0,618; RMSE 5,80→3,12;
+    ngưỡng 11,28→6,47; 110 ô có L_NE; ô ngoại suy 1.630→24. COVID: nhóm POI giảm 4,6%,
+    nhóm đối chứng **sáng lên** 30,1% (ở nhà), chênh 34,7 điểm %; tương quan với L_NE
+    vẫn yếu (r 0,17; riêng phần 0,04). Bước tiếp: chạy toàn quốc.
 
 Còn treo: chưa chạy trên dữ liệu thật. Mã đọc thẳng **ảnh VIIRS cắt theo tỉnh** qua
 `manifest_candidates.csv` của `prepare_demo` (pixel giáp ranh chỉ lấy từ ảnh của tỉnh sở hữu ô).
