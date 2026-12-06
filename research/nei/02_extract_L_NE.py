@@ -9,7 +9,10 @@ What this script does, per 500 m cell and year:
    background and dropping pixels with cf_cvg < 2 when the raster carries cf_cvg.
 2. L_res + L_road: a model of light from population, road density and residential
    area, trained only on pure residential cells (WorldPop density above a threshold,
-   no night POI, no non-NE source).
+   no night POI of ANY kind, even with --poi-set strict, no non-NE source). Training
+   cells far brighter than the model expects (out-of-fold residual > Q3 + 3*IQR,
+   likely unmapped shops) are dropped and the model is refitted. Cells with a
+   feature above the training maximum are flagged as extrapolated.
 3. L_ind: cells touching industry, ports, airports (and lit orchards in Binh Thuan,
    Long An, Tien Giang) are masked; cells whose centre is at sea are not in the grid.
 4. L_NE = residual, only in unmasked cells with night POIs, and only where the
@@ -76,6 +79,7 @@ POI_SET = "all"  # --poi-set; see 01_fetch_data_config._flag_night_pois
 FEATURES = ["pop_density", "road_density", "residential_area"]
 MASK_COLUMNS = ["has_industrial", "has_port", "has_airport", "has_lit_agriculture"]
 MIN_TRAIN_CELLS = 10
+TRIM_IQR_K = 3.0  # fix A: drop training cells with OOF residual > Q3 + 3*IQR, then refit
 CHECK_PROVINCES = {"01": "Ha Noi", "79": "Ho Chi Minh City"}
 
 
@@ -385,7 +389,25 @@ def annual_values(grid, source, year):
 
 # ---------------------------------------------------------------- features
 
-def compute_grid_poi_features(grid, night_pois, baseline_pois, cell_size_m):
+def _poi_counts(result, pois):
+    """Points per cell; a POI on a cell edge is counted once."""
+    if pois.empty:
+        return pd.Series(0.0, index=result.index)
+    points = pois.to_crs(result.crs).reset_index(drop=True)[["geometry"]].copy()
+    points.geometry = points.geometry.representative_point()
+    joined = gpd.sjoin(result[["grid_id", "geometry"]], points, how="inner", predicate="intersects")
+    joined = joined.sort_values("grid_id").drop_duplicates("index_right")
+    return result["grid_id"].map(joined.groupby("grid_id").size()).fillna(0).astype(float)
+
+
+def compute_grid_poi_features(grid, night_pois, baseline_pois, cell_size_m, all_pois=None):
+    """POI and land-use features per cell.
+
+    night_pois  set that allows L_NE in a cell (--poi-set)
+    all_pois    every non-closed night POI (set "all"); a cell holding any of them
+                is never used to train the L_res+L_road model, even when L_NE is
+                restricted to the strict set (fix A). Defaults to night_pois.
+    """
     result = grid.copy()
     area_km2 = (cell_size_m / 1000) ** 2
     night = night_pois.to_crs(grid.crs).reset_index(drop=True).copy()
@@ -416,6 +438,8 @@ def compute_grid_poi_features(grid, night_pois, baseline_pois, cell_size_m):
         joined = joined.sort_values("grid_id").drop_duplicates("index_right")
         result["night_poi_count"] = result["grid_id"].map(joined.groupby("grid_id").size()).fillna(0)
     result["night_poi_density"] = result["night_poi_count"] / area_km2
+    result["any_poi_count"] = (result["night_poi_count"] if all_pois is None
+                               else _poi_counts(result, all_pois))
     residential = selected(_config.RESIDENTIAL_TAGS)
     roads = selected(_config.ROAD_TAGS)
     result["residential_count"] = counts(residential)
@@ -461,10 +485,27 @@ def measure_in_cells(grid, features, measure):
 
 
 def pure_residential(grid):
-    """Cells that light up only from homes and streets: populated, no night POI,
+    """Cells that light up only from homes and streets: populated, no night POI of
+    ANY kind (any_poi_count: the whole "all" set, not only the --poi-set in use),
     no industry/port/airport/lit orchard."""
-    return ((grid["pop_density"] >= PURE_MIN_POP) & (grid["night_poi_count"] == 0)
+    poi_count = grid["any_poi_count"] if "any_poi_count" in grid else grid["night_poi_count"]
+    return ((grid["pop_density"] >= PURE_MIN_POP) & (poi_count == 0)
             & ~grid["masked_non_ne"].astype(bool))
+
+
+def _oof_residuals(x, y, model_type):
+    oof = np.full(len(y), np.nan)
+    for fit_idx, test_idx in KFold(5, shuffle=True, random_state=42).split(x):
+        oof[test_idx] = _model(model_type).fit(x[fit_idx], y[fit_idx]).predict(x[test_idx])
+    return y - oof
+
+
+def trim_outliers(residual, k=TRIM_IQR_K):
+    """True for training cells whose out-of-fold residual is far above the rest
+    (> Q3 + k*IQR): bright cells with no mapped POI, most likely unmapped shops or
+    workshops. Only the high side is trimmed; dark cells are not night economy."""
+    q1, q3 = np.quantile(residual, [0.25, 0.75])
+    return residual > q3 + k * (q3 - q1)
 
 
 # ---------------------------------------------------------------- residual model
@@ -483,7 +524,7 @@ def spatial_residual(grid, years, prefix, model_type="rf", quantile=RESIDUAL_QUA
       l_ne_Y         night-economy light (see module docstring); 0 outside NE cells
       l_ne_unmasked_Y  same rule without the non-NE mask (before/after comparison)
       l_ne_legacy_Y  old rule max(0, residual) in every cell (shows the inflation)
-      extrapolated_Y features outside the training range (model is extrapolating)
+      extrapolated_Y a feature above the training maximum (model is extrapolating)
     Diagnostics are returned in grid.attrs["residual_diagnostics"].
     """
     if model_type not in {"rf", "ols"}:
@@ -507,11 +548,19 @@ def spatial_residual(grid, years, prefix, model_type="rf", quantile=RESIDUAL_QUA
             print(f"[WARN] {year}: {train.sum()} pure residential cells (< {MIN_TRAIN_CELLS}); residual unavailable")
             diagnostics.append(row)
             continue
+        # Fix A: cells with no mapped POI can still hold unmapped commercial light.
+        # First pass flags training cells far brighter than the model expects;
+        # they are removed and everything below is recomputed without them.
+        outliers = trim_outliers(_oof_residuals(features[train], actual[train], model_type))
+        trimmed = train.copy()
+        trimmed[np.flatnonzero(train)[outliers]] = False
+        row["trimmed_cells"] = int(outliers.sum())
+        row["train_cells_after_trim"] = int(trimmed.sum())
+        if "province_code" in grid:
+            row["train_cells_by_province"] = (grid.loc[trimmed, "province_code"].value_counts().sort_index().to_dict())
+        train = trimmed
         x_train, y_train = features[train], actual[train]
-        oof = np.full(len(y_train), np.nan)
-        for fit_idx, test_idx in KFold(5, shuffle=True, random_state=42).split(x_train):
-            oof[test_idx] = _model(model_type).fit(x_train[fit_idx], y_train[fit_idx]).predict(x_train[test_idx])
-        oof_residual = y_train - oof
+        oof_residual = _oof_residuals(x_train, y_train, model_type)
         threshold = float(np.quantile(oof_residual, quantile))
         ss_tot = float(((y_train - y_train.mean()) ** 2).sum())
         row.update({"oof_r2": 1 - float((oof_residual ** 2).sum()) / ss_tot if ss_tot > 0 else np.nan,
@@ -521,14 +570,17 @@ def spatial_residual(grid, years, prefix, model_type="rf", quantile=RESIDUAL_QUA
         predicted = np.maximum(0, model.predict(features))
         residual = actual - predicted
         significant = valid & poi & (residual > threshold)
-        lo, hi = x_train.min(axis=0), x_train.max(axis=0)
-        extrapolated = ((features < lo) | (features > hi)).any(axis=1)
+        # Fix B: only values ABOVE the training maximum are extrapolation that can
+        # bias L_res+L_road; sparse cells below PURE_MIN_POP are expected and only
+        # get a small prediction.
+        extrapolated = (features > x_train.max(axis=0)).any(axis=1)
         grid[f"l_res_road_{year}"] = np.where(valid, predicted, np.nan)
         grid[f"l_ne_{year}"] = np.where(valid, np.where(significant & ~masked, residual, 0.0), np.nan)
         grid[f"l_ne_unmasked_{year}"] = np.where(valid, np.where(significant, residual, 0.0), np.nan)
         grid[f"l_ne_legacy_{year}"] = np.where(valid, np.maximum(0, residual), np.nan)
         grid[f"extrapolated_{year}"] = extrapolated & valid
         row["extrapolated_cells"] = int((extrapolated & valid).sum())
+        row["extrapolated_poi_cells"] = int((extrapolated & valid & poi).sum())
         row["ne_cells"] = int((significant & ~masked).sum())
         diagnostics.append(row)
     grid.attrs["residual_diagnostics"] = diagnostics
@@ -725,7 +777,9 @@ def step4_validate_and_export(g2, did, covid_months=None, areas=None):
         "years": NEI_YEARS, "source": "VIIRS only (no DMSP, no in-house calibration)",
         "annual_value": "median of monthly cell means", "background_threshold": BACKGROUND,
         "cloud_filter": f"pixels with cf_cvg < {MIN_CLOUD_FREE_OBS} dropped when band 2 is cf_cvg",
-        "pure_residential": f"pop_density >= {PURE_MIN_POP}/km², no night POI, not masked",
+        "pure_residential": (f"pop_density >= {PURE_MIN_POP}/km², no night POI of any kind (set all), not masked; "
+                             f"training cells with OOF residual > Q3 + {TRIM_IQR_K:g}*IQR trimmed, model refitted"),
+        "extrapolated": "a feature above the training maximum",
         "l_res_road": "model of homes + street light from " + ", ".join(FEATURES),
         "poi_set": POI_SET,
         "l_ne_rule": f"residual > out-of-fold q{RESIDUAL_QUANTILE:g} threshold, only in unmasked night-POI cells; else 0",
@@ -762,8 +816,16 @@ def select_night_pois(night, poi_set):
 
 
 def step1_init_grid_and_data(provinces=None):
-    night = select_night_pois(gpd.read_file(ROOT / _config.NIGHT_POIS_PATH), POI_SET).to_crs(CRS)
+    saved = gpd.read_file(ROOT / _config.NIGHT_POIS_PATH)
+    night = select_night_pois(saved, POI_SET).to_crs(CRS)
     print(f"Night POIs (set '{POI_SET}'): {len(night):,}")
+    if "strict" in saved:
+        all_pois = saved.to_crs(CRS)
+        print(f"Training excludes cells with any of {len(all_pois):,} night POIs (set 'all')")
+    else:
+        all_pois = night
+        print("[WARN] night POI file has the strict set only: training excludes strict POI cells only. "
+              "Delete data_processed/experimental_nei/osm_*_pois_vn.gpkg and rerun 01_fetch_data_config.py")
     baseline = gpd.read_file(ROOT / _config.BASELINE_POIS_PATH).to_crs(CRS)
     boundaries = _config.load_boundaries(BOUNDARIES_PATH, CRS)
     if provinces:
@@ -783,7 +845,7 @@ def step1_init_grid_and_data(provinces=None):
     grid["pop_density"] = population_density(grid, worldpop[0])
     for year in NEI_YEARS:
         grid[f"ntl_viirs_{year}"], grid[f"n_months_{year}"] = annual_values(grid, VIIRS_SOURCE, year)
-    grid = compute_grid_poi_features(grid, night, baseline, size)
+    grid = compute_grid_poi_features(grid, night, baseline, size, all_pois=all_pois)
     gc.collect()
     return grid, boundaries
 

@@ -10,7 +10,7 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
   ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
-- 225 test pass (07/12, gồm 25 test NEI).
+- 227 test pass (07/12, gồm 27 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
 ## Vừa xong (06/12): mã thực nghiệm tách ánh sáng kinh tế đêm (NEI)
@@ -29,6 +29,17 @@ Quyết định của người dùng (06/12):
   còn 3.154 điểm, 29/63 tỉnh dưới 10 điểm. **Chọn cách A**: mặc định dùng cả ~43.000 điểm
   (`--poi-set all`), hai mức `strict` và `0130` để kiểm độ nhạy. Kết quả mỗi mức vào
   `data_processed/experimental_nei/poi_<mức>/`.
+- Người dùng chạy thử `--poi-set strict` trên tệp POI cũ (chỉ có điểm strict). Lượt thử
+  HN + HCM năm 2021 (OLS): nei 0,31% / 1,82%, oof_r2 0,596, ngưỡng 11,28, 87 ô có L_NE.
+- **Sửa A và B (07/12), chưa thêm loại POI mới** (karaoke, rạp... để sau):
+  - A — ô huấn luyện "nhà ở thuần" loại mọi ô có **bất kỳ** POI đêm nào (bộ `all`, cả khi
+    L_NE dùng `strict`); sau đó bỏ các ô huấn luyện có phần dư out-of-fold > Q3 + 3·IQR
+    (sáng bất thường, nghi là cửa hàng chưa vẽ trên OSM) rồi khớp lại mô hình.
+    Chẩn đoán mới: `trimmed_cells`, `train_cells_after_trim`.
+  - B — cờ `extrapolated` chỉ bật khi đặc trưng **vượt trên** max tập huấn luyện
+    (ô thưa dân như Cần Giờ không còn bị gắn cờ). Thêm `extrapolated_poi_cells`.
+  - Sửa A cần tệp POI mới có cột `strict`: xoá `osm_*_pois_vn.gpkg` rồi chạy lại bước 1;
+    tệp cũ vẫn chạy nhưng in [WARN] và chỉ loại ô có POI strict.
 
 Còn treo: chưa chạy trên dữ liệu thật. Mã đọc thẳng **ảnh VIIRS cắt theo tỉnh** qua
 `manifest_candidates.csv` của `prepare_demo` (pixel giáp ranh chỉ lấy từ ảnh của tỉnh sở hữu ô).

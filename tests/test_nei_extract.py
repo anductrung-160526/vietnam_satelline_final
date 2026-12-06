@@ -204,6 +204,14 @@ class ExtractTests(unittest.TestCase):
         # Orchards are masked only in the lit-agriculture provinces (60 = Binh Thuan).
         self.assertEqual(features["has_lit_agriculture"].tolist(), [False, False, True, False])
         self.assertEqual(features["masked_non_ne"].tolist(), [False, True, True, False])
+        self.assertEqual(features["any_poi_count"].tolist(), features["night_poi_count"].tolist())
+        # Fix A: a cafe (set "all") in cell 3 keeps it out of training, though L_NE uses strict.
+        cafe = gpd.GeoDataFrame(geometry=[Point(1000, 500), Point(3500, 500)], crs=self.m.CRS)
+        features = self.m.compute_grid_poi_features(grid, night, base, 1000, all_pois=cafe)
+        self.assertEqual(features["night_poi_count"].tolist(), [1, 0, 0, 0])
+        self.assertEqual(features["any_poi_count"].tolist(), [1, 0, 0, 1])
+        features["pop_density"] = 500.0
+        self.assertEqual(self.m.pure_residential(features).tolist(), [False, False, False, False])
 
     def test_measures_with_mixed_geometry_types(self):
         from shapely.geometry import LineString, MultiLineString, GeometryCollection, MultiPolygon
@@ -254,8 +262,12 @@ class ExtractTests(unittest.TestCase):
         self.assertGreater(result["l_ne_unmasked_2021"][15], 15)
         self.assertEqual((ne > 0).sum(), 1)
         diagnostics = result.attrs["residual_diagnostics"][0]
-        self.assertEqual(diagnostics["train_cells_by_province"], {"01": 38})
-        self.assertGreater(diagnostics["oof_r2"], 0.5)  # cell 25 (bright, no POI) is in training
+        # Fix A: cell 25 (bright, no POI = unmapped shop) is trimmed from training.
+        self.assertEqual(diagnostics["train_cells"], 38)
+        self.assertEqual(diagnostics["trimmed_cells"], 1)
+        self.assertEqual(diagnostics["train_cells_by_province"], {"01": 37})
+        self.assertGreater(diagnostics["oof_r2"], 0.9)
+        self.assertLess(result["l_res_road_2021"][25], 25)  # model not pulled up by it
         self.assertIn("residual_threshold", diagnostics)
 
     def test_missing_ntl_and_too_few_training_cells(self):
@@ -270,9 +282,17 @@ class ExtractTests(unittest.TestCase):
         grid = self.residual_grid()
         grid.loc[0, "pop_density"] = 50000.0
         grid.loc[0, "night_poi_count"] = 1  # not a training cell
+        grid.loc[1, "pop_density"] = 5.0    # sparse (e.g. Can Gio): below training, not flagged (fix B)
         result = self.m.spatial_residual(grid, [2021], "ntl_viirs", "ols")
         self.assertTrue(result["extrapolated_2021"][0])
+        self.assertFalse(result["extrapolated_2021"][1])
         self.assertEqual(result["extrapolated_2021"].sum(), 1)
+        self.assertEqual(result.attrs["residual_diagnostics"][0]["extrapolated_poi_cells"], 1)
+
+    def test_trim_outliers(self):
+        residual = np.array([0.1, -0.2, 0.3, 0.0, -0.1, 0.2, 15.0, -5.0])
+        # Only the high side is trimmed.
+        self.assertEqual(self.m.trim_outliers(residual).tolist(), [False] * 6 + [True, False])
 
     # ------------------------------------------------------------ COVID
     def test_covid_relative_decline(self):
