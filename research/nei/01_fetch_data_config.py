@@ -10,6 +10,7 @@ import argparse
 from collections import Counter
 from pathlib import Path
 import gc
+import time
 
 import osmium
 from shapely import from_wkb
@@ -248,6 +249,16 @@ class _PBFReader(osmium.SimpleHandler):
         self.factory = osmium.geom.WKBFactory()
         self.rows = []
         self.geometry_errors = 0
+        self.seen = {"node": 0, "way": 0, "area": 0}
+        self.started = time.monotonic()
+        self.progress_every = 5_000_000
+
+    def _tick(self, kind):
+        self.seen[kind] += 1
+        if self.seen[kind] % self.progress_every == 0:
+            minutes = (time.monotonic() - self.started) / 60
+            print(f"  ... {minutes:5.1f} min | nodes {self.seen['node']:,} | ways {self.seen['way']:,} "
+                  f"| areas {self.seen['area']:,} | kept {len(self.rows):,}", flush=True)
 
     def _wanted(self, obj):
         return _matches(obj.tags, NIGHT_TAGS) or _matches(obj.tags, BASELINE_TAGS)
@@ -259,10 +270,12 @@ class _PBFReader(osmium.SimpleHandler):
                               **{key: tags.get(key) for key in TAG_COLUMNS}, "geometry": geometry})
 
     def node(self, node):
+        self._tick("node")
         if self._wanted(node):
             self._add(node, "node", node.id, from_wkb(self.factory.create_point(node)))
 
     def way(self, way):
+        self._tick("way")
         if not self._wanted(way):
             return
         if way.is_closed() and not way.tags.get("highway") and way.tags.get("area") != "no":
@@ -273,6 +286,7 @@ class _PBFReader(osmium.SimpleHandler):
             self.geometry_errors += 1
 
     def area(self, area):
+        self._tick("area")
         if not self._wanted(area):
             return
         if area.from_way() and (area.tags.get("highway") or area.tags.get("area") == "no"):
@@ -330,21 +344,27 @@ def fetch_osm_data(provinces=None, pbf_path=DEFAULT_PBF, output_dir=None,
             raise FileExistsError(f"Refusing to overwrite {path}; select a new --output-dir")
     destination.mkdir(parents=True, exist_ok=True)
     reader = _PBFReader(boundaries.total_bounds)
-    print(f"Reading local PBF: {pbf_path}", flush=True)
+    started = time.monotonic()
+    step = lambda message: print(f"[{(time.monotonic() - started) / 60:5.1f} min] {message}", flush=True)
+    step(f"1/4 Reading local PBF (progress every {reader.progress_every:,} objects): {pbf_path}")
     reader.apply_file(str(pbf_path), locations=True, idx="flex_mem")
+    step(f"    read {reader.seen['node']:,} nodes, {reader.seen['way']:,} ways, {reader.seen['area']:,} areas; kept {len(reader.rows):,}")
     gc.collect()
     frame = gpd.GeoDataFrame(reader.rows, columns=["osm_type", "osm_id", *TAG_COLUMNS, "geometry"], crs="EPSG:4326")
     frame = frame.drop_duplicates(["osm_type", "osm_id"]).reset_index(drop=True)
     night = frame[frame.apply(lambda row: _matches(row, NIGHT_TAGS), axis=1)].copy() if len(frame) else frame.copy()
+    step(f"2/4 Assigning {len(night):,} night POI candidates to provinces")
     night = _assign_provinces(night, boundaries)
     candidates = len(night)
     with_hours = int(night["opening_hours"].notna().sum())
     night = _filter_strict_night_pois(night)
     baseline = frame[frame.apply(lambda row: _matches(row, BASELINE_TAGS), axis=1)].copy() if len(frame) else frame.copy()
+    step(f"3/4 Clipping {len(baseline):,} baseline features (roads, homes, industry) to provinces")
     # overlay requires uniform geometry families; OSM baseline contains all three.
     parts = [_assign_provinces(group, boundaries, clip=True)
              for _, group in baseline.groupby(baseline.geometry.geom_type)]
     baseline = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs=frame.crs) if parts else _assign_provinces(baseline, boundaries)
+    step("4/4 Writing GeoPackages")
     for data, path in zip((night, baseline), paths):
         data.to_file(path, layer="pois", driver="GPKG", index=False)
         print(f"Saved {len(data)} features: {path}", flush=True)
