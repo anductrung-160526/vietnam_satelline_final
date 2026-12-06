@@ -429,18 +429,35 @@ def compute_grid_poi_features(grid, night_pois, baseline_pois, cell_size_m):
     result["masked_non_ne"] = result[MASK_COLUMNS].any(axis=1)
     for name, features, measure in [("road_density", roads, "length"),
                                      ("residential_area", residential, "area")]:
-        if measure == "area":
-            features = features[features.geometry.geom_type.isin(["Polygon", "MultiPolygon"])]
-        if features.empty:
-            result[name] = 0.0
-            continue
-        clipped = gpd.overlay(result[["grid_id", "geometry"]], features[["geometry"]],
-                              how="intersection", keep_geom_type=False)
-        clipped["value"] = getattr(clipped.geometry, measure)
-        result[name] = result["grid_id"].map(clipped.groupby("grid_id")["value"].sum()).fillna(0)
+        result[name] = measure_in_cells(result, features, measure)
         if name == "road_density":
             result[name] /= 1000 * area_km2  # km of road per km²
     return result
+
+
+LINE_TYPES = {"LineString", "LinearRing"}
+POLYGON_TYPES = {"Polygon"}
+
+
+def measure_in_cells(grid, features, measure):
+    """Total line length or polygon area of features inside each cell (map units).
+
+    OSM features clipped to provinces mix LineString, MultiLineString, Polygon,
+    Point and GeometryCollection; they are split into single parts and only the
+    relevant family is measured (geopandas.overlay refuses mixed types).
+    """
+    if features.empty:
+        return np.zeros(len(grid))
+    parts = features.geometry.explode(index_parts=False)
+    parts = parts[~parts.is_empty & parts.geom_type.isin(LINE_TYPES if measure == "length" else POLYGON_TYPES)]
+    if parts.empty:
+        return np.zeros(len(grid))
+    shapes = parts.to_numpy()
+    cells = grid.geometry.to_numpy()
+    feature_idx, cell_idx = grid.sindex.query(shapes, predicate="intersects")
+    pieces = shapely.intersection(shapes[feature_idx], cells[cell_idx])
+    values = shapely.length(pieces) if measure == "length" else shapely.area(pieces)
+    return np.bincount(cell_idx, weights=values, minlength=len(grid))
 
 
 def pure_residential(grid):

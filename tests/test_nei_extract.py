@@ -205,6 +205,22 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(features["has_lit_agriculture"].tolist(), [False, False, True, False])
         self.assertEqual(features["masked_non_ne"].tolist(), [False, True, True, False])
 
+    def test_measures_with_mixed_geometry_types(self):
+        from shapely.geometry import LineString, MultiLineString, GeometryCollection, MultiPolygon
+        grid = self.m.create_grid((0, 0, 2000, 1000), 1000, self.m.CRS, "g")
+        roads = gpd.GeoDataFrame(geometry=[
+            LineString([(0, 500), (2000, 500)]),                                  # 1 km in each cell
+            MultiLineString([[(100, 100), (300, 100)], [(1100, 100), (1200, 100)]]),
+            Point(50, 50),                                                        # clipping leftovers
+            GeometryCollection([Point(1, 1), LineString([(1500, 900), (1500, 800)])]),
+            box(10, 10, 20, 20)], crs=self.m.CRS)
+        np.testing.assert_allclose(self.m.measure_in_cells(grid, roads, "length"), [1200, 1200])
+        homes = gpd.GeoDataFrame(geometry=[
+            box(900, 0, 1100, 100), MultiPolygon([box(0, 0, 10, 10), box(1500, 0, 1510, 10)]),
+            LineString([(0, 0), (5, 5)])], crs=self.m.CRS)
+        np.testing.assert_allclose(self.m.measure_in_cells(grid, homes, "area"), [10100, 10100])
+        np.testing.assert_allclose(self.m.measure_in_cells(grid, homes.iloc[:0], "area"), [0, 0])
+
     # ------------------------------------------------------------ residual model
     def residual_grid(self, n=40, seed=0):
         rng = np.random.default_rng(seed)
