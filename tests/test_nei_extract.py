@@ -157,6 +157,15 @@ class ExtractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.m.ProvinceManifest.from_csv(csv)
 
+    def test_poi_sets(self):
+        night = gpd.GeoDataFrame({"strict": [True, False, True], "open_at_0130": [False, False, True]},
+                                 geometry=[Point(0, 0)] * 3, crs=self.m.CRS)
+        self.assertEqual(len(self.m.select_night_pois(night, "all")), 3)
+        self.assertEqual(len(self.m.select_night_pois(night, "strict")), 2)
+        self.assertEqual(len(self.m.select_night_pois(night, "0130")), 1)
+        with self.assertRaises(ValueError):  # file written by the old version of step 1
+            self.m.select_night_pois(night.drop(columns="strict"), "all")
+
     # ------------------------------------------------------------ grid
     def test_land_grid_and_edge_cells(self):
         provinces = gpd.GeoDataFrame({"province_code": ["01", "02"], "province": ["A", "B"],

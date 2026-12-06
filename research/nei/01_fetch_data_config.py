@@ -192,26 +192,40 @@ def _is_open_at(opening_hours: Any, minute: int) -> bool:
     return False
 
 
-def _filter_strict_night_pois(gdf):
-    """Keep bars/pubs/nightclubs unless explicitly closed, plus anything open past 22:00.
+POI_SETS = ("all", "strict", "0130")
 
-    Adds open_past_22 and open_at_0130 (VIIRS passes over at about 01:30, so only
-    the latter is visible to the sensor).
+
+def _flag_night_pois(gdf):
+    """All night-economy POIs except those explicitly closed, with three flags:
+
+    strict        bar/pub/nightclub, or opening hours past 22:00
+    open_past_22  opening hours past 22:00
+    open_at_0130  opening hours cover 01:30, when VIIRS passes over
+    Only about one POI in ten has opening_hours in Vietnamese OSM, so "all" is the
+    default set for NEI and the flags serve as sensitivity checks (user decision
+    07/12/2026).
     """
     if gdf.empty:
         result = gdf.copy()
-        result["open_past_22"] = pd.Series(dtype=bool)
-        result["open_at_0130"] = pd.Series(dtype=bool)
+        for column in ("strict", "open_past_22", "open_at_0130"):
+            result[column] = pd.Series(dtype=bool)
         return result
     hours = gdf["opening_hours"] if "opening_hours" in gdf else pd.Series(None, index=gdf.index, dtype=object)
     always = (gdf["amenity"].isin(ALWAYS_NIGHT_AMENITIES) if "amenity" in gdf
               else pd.Series(False, index=gdf.index))
     closed = hours.apply(_is_closed)
     late = hours.apply(_is_open_past_22)
-    result = gdf[(always & ~closed) | late].copy()
+    result = gdf[~closed].copy()
+    result["strict"] = (always | late)[result.index]
     result["open_past_22"] = late[result.index]
     result["open_at_0130"] = hours[result.index].apply(lambda v: _is_open_at(v, VIIRS_OVERPASS_MINUTES))
     return result
+
+
+def _filter_strict_night_pois(gdf):
+    """Bars/pubs/nightclubs unless explicitly closed, plus anything open past 22:00."""
+    flagged = _flag_night_pois(gdf)
+    return flagged[flagged["strict"].astype(bool)].copy()
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -357,7 +371,8 @@ def fetch_osm_data(provinces=None, pbf_path=DEFAULT_PBF, output_dir=None,
     night = _assign_provinces(night, boundaries)
     candidates = len(night)
     with_hours = int(night["opening_hours"].notna().sum())
-    night = _filter_strict_night_pois(night)
+    closed_dropped = candidates - len(_flag_night_pois(night))
+    night = _flag_night_pois(night)
     baseline = frame[frame.apply(lambda row: _matches(row, BASELINE_TAGS), axis=1)].copy() if len(frame) else frame.copy()
     step(f"3/4 Clipping {len(baseline):,} baseline features (roads, homes, industry) to provinces")
     # overlay requires uniform geometry families; OSM baseline contains all three.
@@ -368,18 +383,30 @@ def fetch_osm_data(provinces=None, pbf_path=DEFAULT_PBF, output_dir=None,
     for data, path in zip((night, baseline), paths):
         data.to_file(path, layer="pois", driver="GPKG", index=False)
         print(f"Saved {len(data)} features: {path}", flush=True)
-    per_province = Counter(night["province_code"]) if len(night) else Counter()
+    def by_province(frame):
+        counts = Counter(frame["province_code"]) if len(frame) else Counter()
+        return {code: counts.get(code, 0) for code in boundaries["province_code"]}
+    per_province = by_province(night)
+    per_province_strict = by_province(night[night["strict"].astype(bool)]) if len(night) else by_province(night)
+    per_province_0130 = by_province(night[night["open_at_0130"].astype(bool)]) if len(night) else by_province(night)
     minimum = PROJECT_CONFIG["MIN_NIGHT_POIS_PER_PROVINCE"]
-    sparse = sorted(code for code in boundaries["province_code"] if per_province.get(code, 0) < minimum)
+    sparse = sorted(code for code, count in per_province.items() if count < minimum)
+    sparse_strict = sorted(code for code, count in per_province_strict.items() if count < minimum)
     if sparse:
-        print(f"[WARN] {len(sparse)} provinces have fewer than {minimum} night POIs: {sparse}", flush=True)
+        print(f"[WARN] {len(sparse)} provinces have fewer than {minimum} night POIs (set 'all'): {sparse}", flush=True)
+    print(f"[INFO] set 'strict' would leave {len(sparse_strict)} provinces below {minimum} POIs", flush=True)
     report = {"source": str(pbf_path), "source_bytes": pbf_path.stat().st_size,
               "boundary_source": str(boundaries_path), "province_codes": boundaries["province_code"].tolist(),
               "night_candidates": candidates, "night_candidates_with_hours": with_hours,
+              "night_closed_dropped": closed_dropped,
               "night_retained": len(night),
+              "night_strict": int(night["strict"].sum()) if len(night) else 0,
               "night_open_at_0130": int(night["open_at_0130"].sum()) if len(night) else 0,
-              "night_retained_by_province": {code: per_province.get(code, 0) for code in boundaries["province_code"]},
+              "night_retained_by_province": per_province,
+              "night_strict_by_province": per_province_strict,
+              "night_0130_by_province": per_province_0130,
               "provinces_below_min_night_pois": sparse,
+              "provinces_below_min_night_pois_strict": sparse_strict,
               "baseline_features": len(baseline),
               "geometry_errors": reader.geometry_errors,
               "attribution": "© OpenStreetMap contributors, ODbL",

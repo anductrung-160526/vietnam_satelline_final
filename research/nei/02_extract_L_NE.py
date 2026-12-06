@@ -72,6 +72,7 @@ VIIRS_DIR = ROOT / "data/ntl/viirs"
 VIIRS_SOURCE = VIIRS_DIR  # replaced by a ProvinceManifest with --manifest
 OUTPUT_DIR = ROOT / _config.OUTPUT_DIR
 BOUNDARIES_PATH = _config.DEFAULT_BOUNDARIES
+POI_SET = "all"  # --poi-set; see 01_fetch_data_config._flag_night_pois
 FEATURES = ["pop_density", "road_density", "residential_area"]
 MASK_COLUMNS = ["has_industrial", "has_port", "has_airport", "has_lit_agriculture"]
 MIN_TRAIN_CELLS = 10
@@ -693,6 +694,7 @@ def step4_validate_and_export(g2, did, covid_months=None, areas=None):
     for key, value in correlation.items():
         did[key] = value
     final = aggregate_province_yearly(g2, NEI_YEARS, "ntl_viirs", "VIIRS", areas).sort_values(["province_code", "year"])
+    final["poi_set"] = POI_SET
     final["research_status"] = "EXPERIMENTAL_NOT_OFFICIAL_APP_DATA"
     final["series_warning"] = "VIIRS only; static reference OSM/WorldPop; grid-scale boundary approximation"
     comparison, warnings_ = mask_comparison(final)
@@ -708,6 +710,7 @@ def step4_validate_and_export(g2, did, covid_months=None, areas=None):
         "cloud_filter": f"pixels with cf_cvg < {MIN_CLOUD_FREE_OBS} dropped when band 2 is cf_cvg",
         "pure_residential": f"pop_density >= {PURE_MIN_POP}/km², no night POI, not masked",
         "l_res_road": "model of homes + street light from " + ", ".join(FEATURES),
+        "poi_set": POI_SET,
         "l_ne_rule": f"residual > out-of-fold q{RESIDUAL_QUANTILE:g} threshold, only in unmasked night-POI cells; else 0",
         "masks": {name: tags for name, tags in _config.NON_NE_SOURCES.items()},
         "lit_agriculture_provinces": sorted(_config.LIT_AGRICULTURE_PROVINCES),
@@ -724,8 +727,23 @@ def step4_validate_and_export(g2, did, covid_months=None, areas=None):
     return final, did
 
 
+def select_night_pois(night, poi_set):
+    """Night POIs used to decide where L_NE may exist: all (default), strict, 0130."""
+    if poi_set not in _config.POI_SETS:
+        raise ValueError(f"poi_set must be one of {_config.POI_SETS}")
+    if "strict" not in night:
+        raise ValueError("Night POI file predates the 'all' POI set; delete "
+                         "data_processed/experimental_nei/osm_*_pois_vn.gpkg and rerun 01_fetch_data_config.py")
+    if poi_set == "strict":
+        return night[night["strict"].astype(bool)].copy()
+    if poi_set == "0130":
+        return night[night["open_at_0130"].astype(bool)].copy()
+    return night
+
+
 def step1_init_grid_and_data(provinces=None):
-    night = gpd.read_file(ROOT / _config.NIGHT_POIS_PATH).to_crs(CRS)
+    night = select_night_pois(gpd.read_file(ROOT / _config.NIGHT_POIS_PATH), POI_SET).to_crs(CRS)
+    print(f"Night POIs (set '{POI_SET}'): {len(night):,}")
     baseline = gpd.read_file(ROOT / _config.BASELINE_POIS_PATH).to_crs(CRS)
     boundaries = _config.load_boundaries(BOUNDARIES_PATH, CRS)
     if provinces:
@@ -751,14 +769,20 @@ def step1_init_grid_and_data(provinces=None):
 
 
 def main(argv=None):
-    global VIIRS_SOURCE, NEI_YEARS
+    global VIIRS_SOURCE, NEI_YEARS, POI_SET, OUTPUT_DIR
     parser = argparse.ArgumentParser(description="Experimental L_NE / NEI from VIIRS 2014–2025")
     parser.add_argument("--manifest", type=Path,
                         help="manifest_candidates.csv from backend.data.prepare_demo (province-clipped images)")
     parser.add_argument("--model", choices=["rf", "ols"], default="rf")
     parser.add_argument("--provinces", nargs="+", help="trial run on these province codes, e.g. 01 79")
     parser.add_argument("--years", nargs="+", type=int, help="subset of 2014–2025 for a trial run")
+    parser.add_argument("--poi-set", choices=_config.POI_SETS, default="all",
+                        help="night POIs that allow L_NE in a cell: all (default), strict (open past 22:00 "
+                             "or bar/pub/nightclub), 0130 (open at the VIIRS overpass)")
     args = parser.parse_args(argv)
+    POI_SET = args.poi_set
+    OUTPUT_DIR = OUTPUT_DIR / f"poi_{POI_SET}"
+    print(f"Outputs: {OUTPUT_DIR}")
     if args.years:
         if not set(args.years) <= set(PROJECT_CONFIG["NEI_YEARS"]):
             parser.error("--years must lie in 2014–2025")

@@ -10,7 +10,7 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
   ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
-- 223 test pass (06/12, gồm 23 test NEI mới).
+- 225 test pass (07/12, gồm 25 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
 ## Vừa xong (06/12): mã thực nghiệm tách ánh sáng kinh tế đêm (NEI)
@@ -25,6 +25,10 @@ Quyết định của người dùng (06/12):
   **Đây là mở rộng định nghĩa** so với ghi chú NEI — phải báo với cô.
 - Chỉ VIIRS 2014–2025; bỏ hiệu chỉnh tuyến tính tự viết, không dùng DMSP.
 - COVID: **một khung giãn cách chung cho cả nước** (07–09/2021), mốc nền cùng tháng 2019.
+- Điểm dịch vụ (07/12): OSM Việt Nam chỉ ~11% điểm có giờ mở cửa; lọc "chắc chắn mở đêm"
+  còn 3.154 điểm, 29/63 tỉnh dưới 10 điểm. **Chọn cách A**: mặc định dùng cả ~43.000 điểm
+  (`--poi-set all`), hai mức `strict` và `0130` để kiểm độ nhạy. Kết quả mỗi mức vào
+  `data_processed/experimental_nei/poi_<mức>/`.
 
 Còn treo: chưa chạy trên dữ liệu thật. Mã đọc thẳng **ảnh VIIRS cắt theo tỉnh** qua
 `manifest_candidates.csv` của `prepare_demo` (pixel giáp ranh chỉ lấy từ ảnh của tỉnh sở hữu ô).

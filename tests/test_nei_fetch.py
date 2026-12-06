@@ -101,6 +101,15 @@ class FetchDataConfigTests(unittest.TestCase):
         self.assertEqual(len(self.config._filter_strict_night_pois(frame.drop(columns="opening_hours"))), 4)
         self.assertEqual(len(self.config._filter_strict_night_pois(frame.drop(columns="amenity"))), 2)
 
+    def test_flag_keeps_all_but_closed(self):
+        frame = gpd.GeoDataFrame({
+            "amenity": ["cafe", "restaurant", "bar", "pub"],
+            "opening_hours": [None, "07:00-21:00", None, "off"],
+            "geometry": [Point(105, 21)] * 4}, crs="EPSG:4326")
+        flagged = self.config._flag_night_pois(frame)
+        self.assertEqual(list(flagged.index), [0, 1, 2])
+        self.assertEqual(flagged["strict"].tolist(), [False, False, True])
+
     def test_non_ne_source_tags(self):
         matches = self.config._matches
         sources = self.config.NON_NE_SOURCES
@@ -139,14 +148,20 @@ class FetchDataConfigTests(unittest.TestCase):
             boundaries.to_file(boundary_path)
             with patch("socket.socket.connect", side_effect=AssertionError("Network forbidden")):
                 night, baseline = config.fetch_osm_data(["27"], pbf, root / "out", boundary_path)
-            self.assertEqual(set(night["osm_id"]), {"1", "3"})
+            # Set "all": the cafe without hours is kept, the pub marked "off" is not.
+            self.assertEqual(set(night["osm_id"]), {"1", "2", "3"})
+            self.assertEqual(set(night.loc[night["strict"], "osm_id"]), {"1", "3"})
             self.assertEqual(set(baseline["osm_id"]), {"10", "11", "20"})
             self.assertEqual(baseline.loc[baseline["osm_id"] == "20", "osm_type"].iloc[0], "relation")
             self.assertTrue((baseline.bounds.minx >= 105).all())
             self.assertTrue((night["province_code"] == "27").all())
-            self.assertEqual(len(gpd.read_file(root / "out/osm_night_pois_vn.gpkg")), 2)
+            saved = gpd.read_file(root / "out/osm_night_pois_vn.gpkg")
+            self.assertEqual(len(saved), 3)
+            self.assertIn("strict", saved)
             report = (root / "out/osm_extraction_report.json").read_text(encoding="utf-8")
             self.assertIn('"provinces_below_min_night_pois": [\n    "27"', report)
+            self.assertIn('"night_closed_dropped": 1', report)
+            self.assertIn('"night_strict": 2', report)
             with self.assertRaises(FileExistsError):
                 config.fetch_osm_data(["27"], pbf, root / "out", boundary_path)
             with self.assertRaises(ValueError):
