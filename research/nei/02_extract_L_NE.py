@@ -732,8 +732,11 @@ def select_night_pois(night, poi_set):
     if poi_set not in _config.POI_SETS:
         raise ValueError(f"poi_set must be one of {_config.POI_SETS}")
     if "strict" not in night:
-        raise ValueError("Night POI file predates the 'all' POI set; delete "
-                         "data_processed/experimental_nei/osm_*_pois_vn.gpkg and rerun 01_fetch_data_config.py")
+        # Written by the earlier step 1, which saved the strict set only.
+        if poi_set == "all":
+            raise ValueError("Night POI file holds only the strict set (earlier step 1): use --poi-set strict, "
+                             "or delete data_processed/experimental_nei/osm_*_pois_vn.gpkg and rerun 01_fetch_data_config.py")
+        night = night.assign(strict=True)
     if poi_set == "strict":
         return night[night["strict"].astype(bool)].copy()
     if poi_set == "0130":

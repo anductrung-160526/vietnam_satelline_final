@@ -163,8 +163,11 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(len(self.m.select_night_pois(night, "all")), 3)
         self.assertEqual(len(self.m.select_night_pois(night, "strict")), 2)
         self.assertEqual(len(self.m.select_night_pois(night, "0130")), 1)
-        with self.assertRaises(ValueError):  # file written by the old version of step 1
-            self.m.select_night_pois(night.drop(columns="strict"), "all")
+        old = night.drop(columns="strict")  # file written by the earlier step 1: strict set only
+        with self.assertRaises(ValueError):
+            self.m.select_night_pois(old, "all")
+        self.assertEqual(len(self.m.select_night_pois(old, "strict")), 3)
+        self.assertEqual(len(self.m.select_night_pois(old, "0130")), 1)
 
     # ------------------------------------------------------------ grid
     def test_land_grid_and_edge_cells(self):
