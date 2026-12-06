@@ -41,7 +41,8 @@ class FetchDataConfigTests(unittest.TestCase):
         self.assertEqual(config["COVID_BASELINE"], {"start": "2019-07", "end": "2019-09"})
         self.assertEqual(config["COVID_LOCKDOWN"], {"start": "2021-07", "end": "2021-09"})
         self.assertEqual(self.config.LIT_AGRICULTURE_PROVINCES, {"60", "80", "82"})
-        self.assertTrue(str(self.config.DEFAULT_BOUNDARIES).endswith("backend/core/ranh_gioi/config/boundaries.geojson"))
+        self.assertEqual(Path(self.config.DEFAULT_BOUNDARIES).parts[-5:],
+                         ("backend", "core", "ranh_gioi", "config", "boundaries.geojson"))
         self.assertIn("experimental_nei", self.config.OUTPUT_DIR)
 
     def test_opening_hours(self):
