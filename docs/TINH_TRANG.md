@@ -32,6 +32,50 @@ Quét `prepare_demo` phải gồm **2019** (mốc nền COVID) và 2014–2025. 
 người/km² vào `data/worldpop/`) và OSM PBF. Chạy: `python research/nei/01_fetch_data_config.py`, rồi
 `python research/nei/02_extract_L_NE.py --manifest E:\SatelliteData\_demo_preparation\<MỚI>\manifest_candidates.csv`;
 xem `nei_mask_comparison.csv` trước khi tin số.
+## Bổ sung (06/12)
+
+- [Danh mục trường dữ liệu khi tính NEI](THAY_DOI_TRUONG_DU_LIEU_NEI.md): phân biệt
+  đầu ra thử nghiệm, trường cần tính nếu tích hợp và trường app giữ nguyên.
+  Lượt PBF Bắc Ninh đã xong: giữ 12/805 POI ứng viên (9 có giờ mở cửa), xuất
+  2.971 đối tượng nền; đây chưa phải lượt chạy NEI trên dữ liệu thật.
+
+- File 01 đã chuyển sang đọc PBF offline bằng `osmium` (đã cài trong `.venv`),
+  không dùng OSMnx/Overpass/Nominatim hoặc sleep. Giữ bộ lọc giờ nghiêm ngặt;
+  đọc node/way/multipolygon relation và giữ loại+ID OSM. Gán mã/tên tỉnh từ
+  GADM 63 tỉnh cũ; Night POI theo điểm đại diện, nền được cắt theo biên tỉnh.
+  Có CLI `--pbf`, `--provinces 27` (Bắc Ninh cũ), `--output-dir`; từ chối ghi đè.
+  Dùng chỉ mục vị trí trong RAM `flex_mem` vì chỉ mục file bị khóa trên Windows.
+  4 test file 01 đạt với PBF tổng hợp, kể cả multipolygon, cắt biên, chặn kết nối
+  mạng và chống ghi đè; 6 test file 02 vẫn đạt. Chưa chạy toàn bộ test app.
+
+- Đối chiếu `01_fetch_data_config.py` với yêu cầu OSM: cấu hình hai lưới,
+  giai đoạn, 63 tỉnh và nhóm tag đã khớp. Siết bộ lọc giờ: đóng đúng 22:00
+  không tính; nhận giờ đóng muộn/qua đêm và `24/7`; không nhận giờ sai,
+  giờ chỉ nằm trong chú thích hoặc quy tắc đóng cửa. Chỉ hỗ trợ khoảng giờ
+  tường minh, selector thứ/ngày lễ và nhiều ca; cú pháp phức tạp/ghi đè bị
+  loại bảo thủ, không phải parser đầy đủ chuẩn OSM.
+- 4 test offline đạt bằng `.venv/Scripts/python.exe -m unittest discover -s tests -p test_fetch_data_config.py -v`,
+  có kiểm tra ghi/đọc GPKG tạm và tiếp tục khi một lượt tải lỗi. Chưa tải OSM
+  thật, chưa xác minh truy vấn tên tỉnh hiện nay trả đúng ranh giới 63 tỉnh cũ.
+  Chưa chạy lại toàn bộ test app. Hướng POI chưa tích hợp vào API.
+
+- Chuyển và sửa script nghiên cứu độc lập thành `tests/pycache/02_extract_L_NE.py`
+  (không phải `__pycache__`). Đọc config từ gốc repo, không phụ thuộc thư mục chạy.
+  Theo lựa chọn người dùng, hiệu chuẩn tuyến tính lưới trên các năm chồng lấn
+  2012/2013 có sẵn là THỬ NGHIỆM RIÊNG, không thay hiệu chỉnh chính thức của app;
+  thiếu chồng lấn thì dừng, không dùng hệ số đồng nhất. Không tải thêm ảnh.
+  NTL năm dùng ảnh năm hoặc trung bình tháng quan sát, không chọn tháng đầu;
+  COVID bắt buộc ảnh tháng ở cả hai kỳ, không thay bằng ảnh năm. Dùng ranh giới
+  tỉnh gán tâm ô; ô biên vẫn là xấp xỉ toàn ô. Cần đúng một WorldPop mật độ
+  người/km² tham chiếu, không đưa sản phẩm số người/pixel vào trực tiếp.
+  POI/WorldPop tham chiếu cố định không tái dựng lịch sử; chênh lệch COVID chỉ
+  mô tả, chưa chứng minh nhân quả; mốc 2010 vẫn không so sánh được.
+- `test_extract_l_ne.py`: 6 test tổng hợp đạt, kiểm raster/NoData, gộp lưới,
+  hiệu chuẩn, biến dân số/phần dư, COVID và CSV/PNG; đã xem hai PNG mẫu.
+  Chạy: `.venv/Scripts/python.exe -m unittest discover -s tests -p test_extract_l_ne.py -v`.
+  Chưa chạy dữ liệu thật/toàn quốc hoặc toàn bộ test app. Đã cài rasterstats,
+  matplotlib, scipy, scikit-learn vào `.venv`. File 01 bị mất giữa phiên đã được
+  khôi phục theo yêu cầu người dùng, 4 test cấu hình/bộ lọc vẫn đạt.
 
 ## Vừa xong (30/11)
 
