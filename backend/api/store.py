@@ -253,10 +253,10 @@ INDICATORS=tuple(e for e in INDICATORS if is_public(e['ma']) and e['bang'].start
     dict(ma='background_threshold',ten='Ngưỡng nền',don_vi='nW/cm²/sr hoặc DN',bang='ntl_annual',bang_thang='ntl_monthly',chu_so=4),
     dict(ma='background_pixels',ten='Số pixel dưới ngưỡng nền',don_vi='pixel',bang='ntl_annual',bang_thang='ntl_monthly',chu_so=0),
     dict(ma='lit_threshold',ten='Ngưỡng xác định pixel sáng',don_vi='nW/cm²/sr hoặc DN',bang='ntl_annual',bang_thang='ntl_monthly',chu_so=4),
-    # Kinh tế đêm (NEI): chỉ theo năm, VIIRS 2014–2025, bảng nei_annual (không có bảng tháng).
-    dict(ma='l_res_road',ten='Ánh sáng nhà ở và đường',don_vi='nW/cm²/sr',bang='nei_annual',chu_so=2),
-    dict(ma='l_ne',ten='Ánh sáng kinh tế đêm (L_NE)',don_vi='nW/cm²/sr',bang='nei_annual',chu_so=2),
-    dict(ma='nei_pct',ten='Chỉ số kinh tế đêm (NEI)',don_vi='%',bang='nei_annual',chu_so=3),
+    # Kinh tế đêm (NEI): VIIRS 2014–2025, năm ở nei_annual, tháng ở nei_monthly.
+    dict(ma='l_res_road',ten='Ánh sáng nhà ở và đường',don_vi='nW/cm²/sr',bang='nei_annual',bang_thang='nei_monthly',chu_so=2),
+    dict(ma='l_ne',ten='Ánh sáng kinh tế đêm (L_NE)',don_vi='nW/cm²/sr',bang='nei_annual',bang_thang='nei_monthly',chu_so=2),
+    dict(ma='nei_pct',ten='Chỉ số kinh tế đêm (NEI)',don_vi='%',bang='nei_annual',bang_thang='nei_monthly',chu_so=3),
 )
 NEI_FIELDS = ('province_code', 'province_name', 'year', 'month', 'period', 'frequency', 'source',
               'area_km2', 'l_res_road', 'l_ne', 'nei_pct')
@@ -377,7 +377,7 @@ def panel(codes, moc=None, tinh=None, year_from=2004, year_to=2025, ham=None):
                         o[(entry['ma'],code,ten_moc(loai,year,month))]=value
                         if item.get('source'):nguon.setdefault(code,set()).add(item['source'])
                     continue
-                if bang == 'nei_annual' and not _co_bang(connection, bang):
+                if bang in ('nei_annual', 'nei_monthly') and not _co_bang(connection, bang):
                     continue
                 co_co = bang in ('ntl_annual', 'ntl_monthly')
                 cot_co = ',obs_status' if co_co else ",''"
@@ -441,12 +441,28 @@ def _co_bang(connection, name):
                               (name,)).fetchone() is not None
 
 
-def nei(code, year_from=2014, year_to=2025):
-    """Chuỗi NEI theo năm của một tỉnh. Bảng chưa có hoặc rỗng thì trả mảng rỗng, không lỗi."""
+def nei(code, year_from=2014, year_to=2025, thang=False):
+    """Chuỗi NEI của một tỉnh, theo năm hoặc theo tháng. Bảng chưa có thì trả mảng rỗng."""
+    bang = 'nei_monthly' if thang else 'nei_annual'
     with connect() as connection:
-        if not _co_bang(connection, 'nei_annual'):
+        if not _co_bang(connection, bang):
             return []
-        return _series(connection, 'nei_annual', NEI_FIELDS, code, year_from, year_to)
+        rows = connection.execute(
+            f'SELECT {",".join(NEI_FIELDS)} FROM {bang} WHERE province_code=? AND year BETWEEN ? AND ? '
+            'ORDER BY year, month', (code, year_from, year_to)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def nei_thang(year_from, year_to, code=None):
+    """{(tỉnh, năm, tháng): dòng} của nei_monthly, cho màn kinh tế đêm theo tháng."""
+    with connect() as connection:
+        if not _co_bang(connection, 'nei_monthly'):
+            return {}
+        cau = 'SELECT province_code,year,month,l_res_road,l_ne,nei_pct FROM nei_monthly WHERE year BETWEEN ? AND ?'
+        tham = [year_from, year_to]
+        if code:
+            cau += ' AND province_code=?'; tham.append(code)
+        return {(r['province_code'], r['year'], r['month']): dict(r) for r in connection.execute(cau, tham)}
 
 
 def nei_nam(year):

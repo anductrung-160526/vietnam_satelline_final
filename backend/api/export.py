@@ -27,6 +27,8 @@ Nội dung:
                        l_ne ánh sáng kinh tế đêm, nei_pct = 100 x l_ne / tổng ánh
                        sáng theo ô 500 m (không phải sol). Nguồn: VIIRS DNB, điểm
                        dịch vụ đêm OpenStreetMap, mật độ dân số WorldPop 2020.
+  chi_so_kinh_te_dem_nei_thang.csv  cùng chỉ số theo tháng (mỗi tháng một mô hình
+                       trên ảnh tháng); tỉnh-tháng thiếu ảnh không có dòng.
   anh_dem/             ảnh ánh sáng ban đêm (GeoTIFF) của các năm đã chọn
 
 Nguồn ảnh:
@@ -72,6 +74,10 @@ def build(code, year_from, year_to, include_images=True, timestamp=''):
             store.nei(code, max(year_from, 2014), year_to) if year_to >= 2014 else [],
             store.NEI_FIELDS,
             'Chưa có chỉ số kinh tế đêm (NEI) cho tỉnh/giai đoạn này; NEI chỉ có 2014–2025.'))
+        archive.writestr('chi_so_kinh_te_dem_nei_thang.csv', _csv_bytes(
+            store.nei(code, max(year_from, 2014), year_to, thang=True) if year_to >= 2014 else [],
+            store.NEI_FIELDS,
+            'Chưa có chỉ số kinh tế đêm theo tháng cho tỉnh/giai đoạn này.'))
         if include_images:
             added = 0
             for entry in store.cog_years('NTL'):

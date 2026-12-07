@@ -22,7 +22,7 @@ REPO = HERE.parent.parent
 # Tăng mỗi khi schema.sql đổi cấu trúc bảng. 'CREATE TABLE IF NOT EXISTS' bỏ qua bảng đã
 # tồn tại, nên cơ sở dữ liệu cũ sẽ thiếu cột mới mà không báo gì — phải dựng lại.
 # DB còn chứa sổ ảnh và kết quả F/P1: migration phải giữ dữ liệu, không xóa file.
-SCHEMA_VERSION = 11  # 11: bảng nei_annual
+SCHEMA_VERSION = 12  # 11: nei_annual; 12: nei_monthly
 NTL_PACKAGE = 'VN_NTL_Panel_2004_2025'
 DAY_PACKAGE = 'VN_LandCover_Panel_2004_2025'
 

@@ -479,7 +479,7 @@ CATALOG = {'province_code': {'field': 'province_code',
                 'formula': 'L_res+road = tổng_ô max(0, f_OLS(mật độ dân, mật độ đường, diện tích '
                            'nhà ở)); NTL ô = trung vị ảnh VIIRS tháng.',
                 'unit': 'U',
-                'frequency': 'Năm'},
+                'frequency': 'Năm/tháng'},
  'l_ne': {'field': 'l_ne',
           'name': 'Ánh sáng kinh tế đêm (L_NE)',
           'table': 'Night Economy',
@@ -492,7 +492,7 @@ CATALOG = {'province_code': {'field': 'province_code',
           'formula': 'L_NE = tổng_ô (NTL_ô − L_res+road_ô) × 1[ô có điểm strict, không bị che, '
                      'phần dư > q95 out-of-fold].',
           'unit': 'U',
-          'frequency': 'Năm'},
+          'frequency': 'Năm/tháng'},
  'nei_pct': {'field': 'nei_pct',
              'name': 'Chỉ số kinh tế đêm (NEI)',
              'table': 'Night Economy',
@@ -503,7 +503,7 @@ CATALOG = {'province_code': {'field': 'province_code',
                            'pixel cf_cvg < 2, bỏ ô biển), không phải sol; không chia l_ne cho sol.',
              'formula': '100 × L_NE / tổng_ô NTL_ô.',
              'unit': '%',
-             'frequency': 'Năm'}}
+             'frequency': 'Năm/tháng'}}
 
 ECONOMY_FIELDS = ['grdp_so_sanh',
  'grdp_hien_hanh',

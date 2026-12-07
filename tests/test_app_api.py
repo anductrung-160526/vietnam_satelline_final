@@ -790,11 +790,11 @@ class ThePanelTakesManyIndicatorsAndMonthlyPeriods(unittest.TestCase):
         import sqlite3
         from backend.api import store
         with sqlite3.connect(self.db) as con:
-            cot = {r[1] for r in con.execute('PRAGMA table_info(ntl_monthly)')}
+            cot = {b: {r[1] for r in con.execute(f'PRAGMA table_info({b})')} for b in ('ntl_monthly', 'nei_monthly')}
         for entry in store.INDICATORS:
             if entry.get('bang_thang'):
                 with self.subTest(chi_so=entry['ma']):
-                    self.assertIn(entry.get('column',entry['ma']), cot)
+                    self.assertIn(entry.get('column',entry['ma']), cot[entry['bang_thang']])
 
 
 class DownloadingOneProvincesImage(unittest.TestCase):

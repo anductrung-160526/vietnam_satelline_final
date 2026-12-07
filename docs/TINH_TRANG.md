@@ -308,3 +308,13 @@ thiếu cột `grdp_*` thì đi đường `load_demo`/`verify_demo`/`recover_dem
 | Đặc tả ba màn hình | `docs/DAC_TA_MAN_HINH.md` |
 | Trường nào thừa, nên bỏ gì | `docs/LOC_TRUONG_PROCESSED.md` |
 | Xuất ảnh lên Drive | `docs/XUAT_ANH_DEM_RA_DRIVE.md` |
+
+
+## NEI theo tháng (07/12/2026)
+- Thêm bảng `nei_monthly` (schema 12): mỗi tháng một mô hình OLS trên ảnh tháng; nhiễu hơn
+  bản năm, tỉnh-tháng thiếu ảnh không có dòng. Màn kinh tế đêm theo tháng, `/api/nei?tan_suat=thang`
+  và Export (`chi_so_kinh_te_dem_nei_thang.csv`) đọc bảng này.
+- **Cần chạy trên Windows:**
+  `python research\nei\02_extract_L_NE.py --manifest <manifest_candidates.csv> --official-monthly`
+  rồi `python -m backend.data.load_nei --csv data_processed\nei_monthly.csv`.
+- 243 test qua.

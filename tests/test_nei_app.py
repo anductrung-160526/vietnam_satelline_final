@@ -143,7 +143,28 @@ def test_the_economy_screen_shows_the_three_nei_fields(integrated, tmp_path):  #
     row = data['dong'][0]
     assert (row['l_res_road'], row['l_ne'], row['nei_pct']) == (15, 1.5, 7.5)
     monthly = client.get('/api/demo/economy?province_code=01&nam_tu=2022&nam_den=2022&thang=7').json()['dong'][0]
-    assert monthly['nei_pct'] is None  # NEI chỉ có theo năm
+    assert monthly['nei_pct'] is None  # chưa nạp nei_monthly
+    with sqlite3.connect(db) as connection:
+        connection.execute("INSERT INTO nei_monthly VALUES('01','Hà Nội',2022,7,'2022-07','monthly','VIIRS',3300,14,1.2,6.5)")
+    monthly = client.get('/api/demo/economy?province_code=01&nam_tu=2022&nam_den=2022&thang=7').json()['dong'][0]
+    assert monthly['nei_pct'] == 6.5
     exported = client.get('/api/demo/economy.csv?province_code=01&nam_tu=2022&nam_den=2022&fields=sol,nei_pct')
     first = next(csv.DictReader(io.StringIO(exported.content.decode('utf-8-sig'))))
     assert first['nei_pct'] == '7.5'
+
+
+def test_loader_takes_a_partial_monthly_csv_into_nei_monthly(database, tmp_path):
+    rows = [dict(r, month=m, period=f"{r['year']}-{m:02d}", frequency='monthly')
+            for r in official_rows(database)[:24] for m in (1, 2)]
+    report = load(write_csv(tmp_path / 'nei_monthly.csv', rows), database)
+    assert report['table'] == 'nei_monthly' and report['rows'] == 48
+    client = TestClient(app)
+    series = client.get('/api/nei?province_code=01&tan_suat=thang').json()['dong']
+    assert len(series) == 24 and series[0]['month'] == 1
+    with sqlite3.connect(database) as connection:
+        assert connection.execute('SELECT COUNT(*) FROM nei_annual').fetchone()[0] == 0
+    archive = zipfile.ZipFile(io.BytesIO(client.get('/api/export.zip?province_code=01&kem_anh=false').content))
+    assert 'chi_so_kinh_te_dem_nei_thang.csv' in archive.namelist()
+    mixed = rows + official_rows(database)[:1]
+    with pytest.raises(ValueError):
+        load(write_csv(tmp_path / 'mixed.csv', mixed), database)

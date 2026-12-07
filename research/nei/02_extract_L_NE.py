@@ -804,6 +804,8 @@ OFFICIAL_POI_SET = "strict"   # user decision 07/12/2026
 OFFICIAL_MODEL = "ols"
 OFFICIAL_CSV = ROOT / "data_processed" / "nei_annual.csv"
 OFFICIAL_METADATA = ROOT / "data_processed" / "metadata" / "nei_method.json"
+OFFICIAL_MONTHLY_CSV = ROOT / "data_processed" / "nei_monthly.csv"
+OFFICIAL_MONTHLY_METADATA = ROOT / "data_processed" / "metadata" / "nei_monthly_method.json"
 # Exactly these columns reach the app (docs/PROMPT_DUA_NEI_CHINH_THUC.md, phần 2).
 # The denominator (sum of 500 m cell NTL) is NOT one of them: the app shows sol only.
 OFFICIAL_COLUMNS = ["province_code", "province_name", "year", "month", "period", "frequency",
@@ -886,6 +888,78 @@ def write_official(g2, areas, expected_provinces, csv_path=OFFICIAL_CSV, metadat
     return table
 
 
+def monthly_table(frames):
+    """Monthly province rows -> official columns. Unlike the annual table, a province-month
+    with no valid cell (cloud, missing image) is simply absent: months are not imputed."""
+    final = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    if final.empty:
+        raise ValueError("Official monthly NEI refused: no month produced a result")
+    final["province_code"] = final["province_code"].astype(str).str.zfill(2)
+    final = final[final["l_ne"].notna() & final["ntl_sum"].notna() & (final["ntl_sum"] > 0)].copy()
+    problems = []
+    if final.duplicated(["province_code", "year", "month"]).any():
+        problems.append("duplicate province_code + year + month")
+    if (final["l_ne"] < 0).any() or (final["l_res_road"] < 0).any():
+        problems.append("negative l_ne or l_res_road")
+    if (final["l_ne"] > final["ntl_sum"] * (1 + 1e-9)).any():
+        problems.append("l_ne larger than the cell NTL sum")
+    out = final.rename(columns={"province": "province_name"})
+    out["nei_pct"] = 100 * out["nei"]
+    if problems:
+        raise ValueError("Official monthly NEI refused: " + "; ".join(problems))
+    return out[OFFICIAL_COLUMNS].sort_values(["province_code", "year", "month"]).reset_index(drop=True)
+
+
+def monthly_nei(grid, areas, model_type=OFFICIAL_MODEL):
+    """One residual model per month (2014-01..2025-12), same rules as the annual table.
+
+    Each month's cell NTL is the mean of that month's VIIRS pixels (cf_cvg >= 2, background
+    0.5). Columns are dropped after each month so memory stays flat.
+    Returns (list of province frames, diagnostics).
+    """
+    frames, diagnostics = [], []
+    for year in NEI_YEARS:
+        for month in range(1, 13):
+            key = f"{year}{month:02d}"
+            groups = monthly_files(VIIRS_SOURCE, f"{year}-{month:02d}", f"{year}-{month:02d}")
+            if not groups:
+                print(f"[WARN] {year}-{month:02d}: no image, month skipped")
+                continue
+            grid[f"ntlm_{key}"] = viirs_cell_means(grid, groups[0])
+            spatial_residual(grid, [key], "ntlm", model_type)
+            row = grid.attrs["residual_diagnostics"][0]
+            diagnostics.append(dict(row, year=year, month=month))
+            if f"l_ne_{key}" in grid and grid[f"l_ne_{key}"].notna().any():
+                frame = aggregate_province_yearly(grid, [key], "ntlm", "VIIRS", areas)
+                frame["year"], frame["month"] = year, month
+                frame["period"], frame["frequency"] = f"{year}-{month:02d}", "monthly"
+                frames.append(frame)
+            grid.drop(columns=[c for c in grid.columns if c.endswith(f"_{key}")], inplace=True)
+            print(f"  {year}-{month:02d}: {row.get('ne_cells', 0)} NE cells")
+            gc.collect()
+    return frames, diagnostics
+
+
+def write_official_monthly(grid, areas, csv_path=OFFICIAL_MONTHLY_CSV, metadata_path=OFFICIAL_MONTHLY_METADATA):
+    frames, diagnostics = monthly_nei(grid, areas)
+    table = monthly_table(frames)
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    metadata_path.parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(csv_path, index=False, encoding="utf-8-sig")
+    metadata = {
+        "table": "nei_monthly", "rows": len(table), "columns": OFFICIAL_COLUMNS,
+        "created": pd.Timestamp.now().isoformat(timespec="seconds"),
+        "years": NEI_YEARS, "poi_set": OFFICIAL_POI_SET, "model": OFFICIAL_MODEL,
+        "monthly_value": "mean of the month's VIIRS pixels per 500 m cell; one model per month",
+        "definition": "nei_pct = 100 * l_ne / (sum of 500 m cell NTL of the month), NOT / sol",
+        "missing": "province-months without a valid cell are absent, not imputed",
+        "residual_diagnostics": diagnostics, "csv_sha256": _sha256(csv_path),
+    }
+    metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False, default=float), encoding="utf-8")
+    print(f"Official monthly table: {csv_path} ({len(table)} rows of {63 * 12 * len(NEI_YEARS)} possible)")
+    return table
+
+
 def select_night_pois(night, poi_set):
     """Night POIs used to decide where L_NE may exist: all (default), strict, 0130."""
     if poi_set not in _config.POI_SETS:
@@ -903,7 +977,7 @@ def select_night_pois(night, poi_set):
     return night
 
 
-def step1_init_grid_and_data(provinces=None, official=False):
+def step1_init_grid_and_data(provinces=None, official=False, monthly=False):
     saved = gpd.read_file(ROOT / _config.NIGHT_POIS_PATH)
     if official and "strict" not in saved:
         raise ValueError("--official needs the night POI file with a 'strict' column: delete "
@@ -934,7 +1008,7 @@ def step1_init_grid_and_data(provinces=None, official=False):
         raise ValueError("Provide exactly one reference WorldPop density raster in data/worldpop/")
     print(f"Fixed-reference WorldPop density: {worldpop[0]}")
     grid["pop_density"] = population_density(grid, worldpop[0])
-    for year in NEI_YEARS:
+    for year in ([] if monthly else NEI_YEARS):  # monthly run reads months one by one later
         grid[f"ntl_viirs_{year}"], grid[f"n_months_{year}"] = annual_values(grid, VIIRS_SOURCE, year)
     grid = compute_grid_poi_features(grid, night, baseline, size, all_pois=all_pois)
     gc.collect()
@@ -955,7 +1029,15 @@ def main(argv=None):
     parser.add_argument("--official", action="store_true",
                         help="write the official data_processed/nei_annual.csv: strict POIs, OLS, "
                              "all 63 provinces and 2014–2025; refuses trial options")
+    parser.add_argument("--official-monthly", action="store_true",
+                        help="write data_processed/nei_monthly.csv: same rules, one model per month 2014–2025")
     args = parser.parse_args(argv)
+    if args.official_monthly and args.official:
+        parser.error("run --official and --official-monthly separately")
+    if args.official_monthly:
+        if args.provinces or args.years:
+            parser.error("--official-monthly refuses --provinces/--years")
+        args.poi_set, args.model = OFFICIAL_POI_SET, OFFICIAL_MODEL
     if args.official:
         if args.provinces or args.years:
             parser.error("--official refuses --provinces/--years: the official table covers 63 provinces, 2014–2025")
@@ -972,6 +1054,11 @@ def main(argv=None):
         print(f"VIIRS images: {len(VIIRS_SOURCE.rows)} province images from {args.manifest}")
     else:
         print(f"VIIRS images: national rasters in {VIIRS_DIR}")
+    if args.official_monthly:
+        print(f"OFFICIAL MONTHLY RUN: poi_set={OFFICIAL_POI_SET}, model={OFFICIAL_MODEL}")
+        grid, boundaries = step1_init_grid_and_data(None, official=True, monthly=True)
+        write_official_monthly(grid, province_areas(boundaries))
+        return
     if args.official:
         print(f"OFFICIAL RUN: poi_set={OFFICIAL_POI_SET}, model={OFFICIAL_MODEL}, years {NEI_YEARS[0]}–{NEI_YEARS[-1]}")
         grid, boundaries = step1_init_grid_and_data(None, official=True)

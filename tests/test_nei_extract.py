@@ -410,6 +410,32 @@ class ExtractTests(unittest.TestCase):
         with patch.object(self.m.gpd, "read_file", return_value=old), self.assertRaises(ValueError):
             self.m.step1_init_grid_and_data(None, official=True)
 
+    def test_monthly_nei_one_model_per_month_and_missing_months_absent(self):
+        grid = self.residual_grid()
+        grid["edge_cell"] = False
+        grid.loc[[5, 15], "night_poi_count"] = 3
+        base = grid["ntl_viirs_2021"].to_numpy()
+        bright = base.copy(); bright[5] += 20
+        images = {"2021-01": [("a.tif", None)], "2021-02": [("b.tif", None)]}
+        values = {"a.tif": bright, "b.tif": base}
+        with patch.object(self.m, "NEI_YEARS", [2021]), \
+             patch.object(self.m, "monthly_files", side_effect=lambda src, a, b: [images[a]] if a in images else []), \
+             patch.object(self.m, "viirs_cell_means", side_effect=lambda g, group: values[group[0][0]]):
+            frames, diagnostics = self.m.monthly_nei(grid, pd.Series({"01": 1000.0}))
+        table = self.m.monthly_table(frames)
+        self.assertEqual(list(table.columns), self.m.OFFICIAL_COLUMNS)
+        self.assertEqual(table["period"].tolist(), ["2021-01", "2021-02"])  # 10 months without image absent
+        self.assertEqual(set(table["frequency"]), {"monthly"})
+        self.assertGreater(table.loc[0, "nei_pct"], table.loc[1, "nei_pct"])
+        self.assertEqual(len(diagnostics), 2)
+        self.assertFalse([c for c in grid.columns if c.endswith("_202101")])  # memory released
+
+    def test_official_monthly_refuses_trial_options(self):
+        with self.assertRaises(SystemExit):
+            self.m.main(["--official-monthly", "--provinces", "01"])
+        with self.assertRaises(SystemExit):
+            self.m.main(["--official-monthly", "--official"])
+
 
 if __name__ == "__main__":
     unittest.main()

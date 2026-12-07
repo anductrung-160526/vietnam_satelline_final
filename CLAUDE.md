@@ -76,6 +76,10 @@
     lưu/không hiển thị; app chỉ hiển thị `sol` cho tổng ánh sáng. Không chia `l_ne` cho `sol`.
   - Chỉ ba trường lên app: `l_res_road`, `l_ne`, `nei_pct`. Không hiển thị: dân số, số ô,
     bộ POI, mô hình, cờ, bản không che, mật độ L_NE, tổng ánh sáng theo ô. Không đưa COVID.
+  - **NEI theo tháng** (bổ sung 07/12/2026): bảng `nei_monthly`, cùng 11 cột, `month` 1..12.
+    Mỗi tháng một mô hình riêng trên ảnh tháng (nhiễu hơn bản năm); tỉnh-tháng thiếu ảnh không
+    có dòng. Tính: `02_extract_L_NE.py --manifest <...> --official-monthly` → `nei_monthly.csv`;
+    nạp bằng cùng `load_nei` (tự nhận bảng theo cột month).
   - Không gắn cảnh báo NEI trên app/API/Export; giới hạn ghi ở `docs/TINH_TRANG.md`.
   - Tính: `python research/nei/02_extract_L_NE.py --manifest <...> --official` →
     `data_processed/nei_annual.csv` + `data_processed/metadata/nei_method.json`.
@@ -148,6 +152,7 @@ Bảng nào có cột nào:
 | `ntl_annual` | Chuỗi theo năm 2004–2025 (VIIRS năm = trung vị các tháng) | `sol_change_pct`, nhóm `_cal` |
 | `ntl_monthly` | Mọi tháng VIIRS có ảnh, kể cả 2013 | `sol_change_mom_pct`, `sol_change_yoy_pct`, `sol_ma3`; **không bao giờ có cờ `B`** vì toàn VIIRS |
 | `ntl_overlap_2013` | Cặp DMSP–VIIRS năm 2013 để khớp mô hình hiệu chỉnh | `sol_dmsp`, `sol_viirs` |
+| `nei_monthly` | Chỉ số kinh tế đêm theo tháng, VIIRS 2014–2025 (`--official-monthly`) | `l_res_road`, `l_ne`, `nei_pct` |
 | `nei_annual` | Chỉ số kinh tế đêm theo năm, VIIRS 2014–2025 (tính offline, `research/nei/02_extract_L_NE.py --official`) | `l_res_road`, `l_ne`, `nei_pct` |
 | `day_indices_monthly` | Chỉ số ảnh ngày theo tháng | `reflectance_type`, `<KÊNH>_mean/_std` |
 

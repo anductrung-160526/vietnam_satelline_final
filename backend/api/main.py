@@ -99,12 +99,15 @@ def get_indices(province_code: str = Query(..., description='Mã tỉnh, ví d�
 @app.get('/api/nei')
 def get_nei(province_code: str = Query('', description='Mã tỉnh; bỏ trống để lấy mọi tỉnh của một năm'),
             nam: int = Query(0, ge=0, le=2100, description='Năm, khi lấy mọi tỉnh (xếp hạng theo nei_pct)'),
-            nam_tu: int = Query(2014, ge=1990, le=2100), nam_den: int = Query(2025, ge=1990, le=2100)):
+            nam_tu: int = Query(2014, ge=1990, le=2100), nam_den: int = Query(2025, ge=1990, le=2100),
+            tan_suat: str = Query('nam', description="'nam' hoặc 'thang' (khi có province_code)")):
     """Chỉ số kinh tế đêm (bảng nei_annual). Chỉ đọc; bảng chưa nạp thì trả mảng rỗng."""
     if province_code:
         if store.province(_code(province_code)) is None:
             raise HTTPException(404, f'Không có tỉnh với mã {province_code}')
-        return {'dong': store.nei(_code(province_code), nam_tu, nam_den)}
+        if tan_suat not in ('nam', 'thang'):
+            raise HTTPException(400, "tan_suat là 'nam' hoặc 'thang'.")
+        return {'dong': store.nei(_code(province_code), nam_tu, nam_den, tan_suat == 'thang')}
     if not nam:
         raise HTTPException(400, 'Cần province_code hoặc nam.')
     return {'dong': store.nei_nam(nam)}
@@ -443,17 +446,22 @@ def demo_economy(nam_tu: int = Query(2020, ge=2004, le=2025),
                 raise HTTPException(409,'Bộ dữ liệu đã đổi trong khi đọc bảng tháng; tải lại trang.')
             monthly=monthly_data['rows']
         for row in monthly:
-            row.update(paired=False,gdp_change_pct=None,light_gdp_elasticity=None,predicted_gdp=None,sol_gdp_ratio=None,
-                       l_res_road=None,l_ne=None,nei_pct=None)  # NEI chỉ có theo năm
+            row.update(paired=False,gdp_change_pct=None,light_gdp_elasticity=None,predicted_gdp=None,sol_gdp_ratio=None)
         result['dong']=sorted((result['dong'] if view_frequency=='both' else [])+monthly,key=lambda r:(r['province_code'],r['year'],r.get('month',0)))
     if fields:
         wanted=set(fields.split(','));allowed={c['field'] for c in result['columns']}
         if not wanted<=allowed:raise HTTPException(400,'Trường kinh tế không hợp lệ.')
         result['columns']=[c for c in result['columns'] if c['field'] in wanted]
     for row in result['dong']:row.setdefault('month',thang)
+    # NEI theo tháng lấy từ nei_monthly; dòng năm giữ số của nei_annual.
+    monthly_nei=store.nei_thang(nam_tu,nam_den,_code(province_code) if province_code else None)
+    for row in result['dong']:
+        if row.get('month'):
+            found=monthly_nei.get((row['province_code'],row['year'],row['month']),{})
+            for field in ('l_res_road','l_ne','nei_pct'):row[field]=found.get(field)
     if thang:
         for row in result['dong']:
-            for field in ('population','grdp','grdp_so_sanh','grdp_hien_hanh','gdp_change_pct','predicted_gdp','light_gdp_elasticity','sol_gdp_ratio','l_res_road','l_ne','nei_pct'):row[field]=None
+            for field in ('population','grdp','grdp_so_sanh','grdp_hien_hanh','gdp_change_pct','predicted_gdp','light_gdp_elasticity','sol_gdp_ratio'):row[field]=None
     for row in result['dong']+result['regression_rows']:
         row.pop('population',None);row.pop('sol_per_capita',None)
     result.pop('population_missing',None)

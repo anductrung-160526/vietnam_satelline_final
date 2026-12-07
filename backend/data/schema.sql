@@ -111,7 +111,18 @@ CREATE TABLE IF NOT EXISTS nei_annual(
   PRIMARY KEY(province_code,year)
 );
 
--- Mỗi lần nạp nei_annual một dòng: truy được bảng đang dùng đến từ tệp nào.
+-- NEI theo tháng: cùng cột, month 1..12, mỗi tháng một mô hình riêng trên ảnh tháng.
+-- Tỉnh-tháng không có ô hợp lệ (mây, thiếu ảnh) thì không có dòng, không nội suy.
+CREATE TABLE IF NOT EXISTS nei_monthly(
+  province_code TEXT NOT NULL, province_name TEXT,
+  year INTEGER NOT NULL, month INTEGER NOT NULL,
+  period TEXT, frequency TEXT, source TEXT,
+  area_km2 REAL, l_res_road REAL, l_ne REAL,
+  nei_pct REAL,              -- 100 × l_ne / tổng ánh sáng theo ô của tháng đó; KHÔNG phải sol
+  PRIMARY KEY(province_code,year,month)
+);
+
+-- Mỗi lần nạp nei_annual/nei_monthly một dòng: truy được bảng đang dùng đến từ tệp nào.
 CREATE TABLE IF NOT EXISTS nei_provenance(
   loaded_at TEXT PRIMARY KEY, csv_path TEXT NOT NULL, csv_sha256 TEXT NOT NULL,
   method_path TEXT, method_sha256 TEXT, rows INTEGER NOT NULL
