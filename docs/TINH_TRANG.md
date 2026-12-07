@@ -70,7 +70,7 @@ không sửa chỉ số COVID; không truy nguyên tổng độ sáng cả nư�
   2022 1,40 tr) trong khi Hà Nội, TP.HCM, Đà Nẵng tăng mượt. Đã loại: thiếu tháng, trộn
   sản phẩm VIIRS, mây, nền nhiễu vùng núi. Nguyên nhân chưa rõ (nghi thanh long, tàu cá
   ven bờ); quyết định không truy thêm. Vì ngưỡng tính chung, nhiễu này ảnh hưởng mọi tỉnh.
-- **`ntl_sum` của NEI khác `sol`** của app (ô 500 m, trung vị theo ô, bỏ pixel cf_cvg<2,
+- **`ntl_sum` của NEI khác `sol`** của app; app chỉ hiển thị `sol`, `ntl_sum` chỉ làm mẫu số của `nei_pct` (ô 500 m, trung vị theo ô, bỏ pixel cf_cvg<2,
   bỏ ô biển); không chia `l_ne` cho `sol`.
 - **Tỷ lệ NEI không ổn định ở tỉnh tối**: vài ô sáng đã đẩy tỷ lệ lên (Cao Bằng, Quảng Bình
   lọt top 10 năm 2021); `l_ne_density` cho xếp hạng ổn hơn nhưng không đưa lên app (quyết định 07/12), chỉ có ở tệp thực nghiệm.

@@ -28,7 +28,7 @@ hợp đồng hiện có (app chỉ đọc; không tính chỉ số trong API; k
 | 5 | COVID | **Không** đưa vào app. **Không** sửa chỉ số COVID (sửa C) |
 | 6 | Che thanh long (60, 80, 82) | Đã báo cô |
 | 7 | Tổng độ sáng cả nước nhảy ±25%/năm | **Không** truy nguyên; chỉ ghi giới hạn ở `TINH_TRANG.md` |
-| 8 | Trường không tính/không hiển thị trên app | `l_ne_per_1k_pop`, `population`, `population_source`, `n_cells`, `n_poi_cells`, `n_masked_cells`, `n_edge_cells`, `n_extrapolated_cells`, `cell_months_used`, `poi_set`, `model`, `obs_status`, `note`, `l_ne_unmasked`, `nei_unmasked_pct`, `l_ne_density` |
+| 8 | Trường không tính/không hiển thị trên app | `l_ne_per_1k_pop`, `population`, `population_source`, `n_cells`, `n_poi_cells`, `n_masked_cells`, `n_edge_cells`, `n_extrapolated_cells`, `cell_months_used`, `poi_set`, `model`, `obs_status`, `note`, `l_ne_unmasked`, `nei_unmasked_pct`, `l_ne_density`, `ntl_cell_sum` (tổng ánh sáng theo ô; app chỉ hiển thị `sol`) |
 
 Giới hạn (POI tĩnh, ước lượng thấp, ngưỡng chung cả nước, tổng cả nước nhảy, COVID
 méo...) **chỉ ghi ở `docs/TINH_TRANG.md`**, không đưa lên app, API hay Export.
@@ -64,16 +64,15 @@ Anh. **Chỉ các cột sau** (đổi tên so với tệp thực nghiệm để 
 | `province_code`, `year`, `month`, `period`, `frequency`, `source` | giữ | `month`=0, `frequency`=annual, `source`=VIIRS |
 | `province_name` | `province` | theo quy ước SQLite/API (CSV dictionary là `name_1`) |
 | `area_km2` | giữ | cùng định nghĩa với `ntl_annual` (GADM 4.1, EPSG:6933) |
-| `ntl_cell_sum` | `ntl_sum` | **đổi tên**: KHÔNG bằng `sol` (ô 500 m, trung vị theo ô, bỏ pixel cf_cvg<2, bỏ ô biển) |
 | `l_res_road` | giữ | ánh sáng nhà ở + đường do mô hình dự đoán |
 | `l_ne` | giữ | ánh sáng kinh tế đêm |
-| `nei_pct` | `nei` × 100 | **đổi sang %** theo quy ước `*_pct` của dictionary |
+| `nei_pct` | `nei` × 100 | **đổi sang %** theo quy ước `*_pct` của dictionary. Mẫu số là tổng ánh sáng theo ô 500 m (`ntl_sum` thực nghiệm), **không phải `sol`**; mẫu số này không có trong bảng, chỉ ghi tổng theo năm ở `nei_method.json` |
 
 **Không có trong bảng chính thức**: mọi trường ở quyết định 8, cùng `l_ne_legacy`,
 `nei_legacy`, mọi cột COVID, `nei_change_pct`.
 
 Kiểm khi ghi (test hoá): 63 × 12 = 756 dòng; không trùng khoá; `0 ≤ nei_pct ≤ 100`;
-`0 ≤ l_ne ≤ ntl_cell_sum`; `l_res_road ≥ 0`; không có cột nào ngoài danh sách trên.
+`l_ne ≥ 0`; `l_res_road ≥ 0`; (trong script, trước khi bỏ cột mẫu số: `l_ne ≤ ntl_sum`); không có cột nào ngoài danh sách trên.
 
 ---
 
@@ -85,10 +84,11 @@ Các nơi phải sửa **cùng lúc** (test đối chiếu chúng với nhau):
    `Kinh tế đêm (NEI)`, `note` = `Processed`, tên trường chữ thường, có cột formula,
    unit, frequency = `Năm`, storage = `nei_annual.csv; SQLite nei_annual; API`. Giữ quy
    tắc của `scripts/build_demo_dictionary_doc.py` (dòng Raw đứng trước, không trùng tên).
-   Trường: `ntl_cell_sum`, `l_res_road`, `l_ne`, `nei_pct`. Mô tả chỉ nêu định nghĩa và công thức, không
+   Trường: `l_res_road`, `l_ne`, `nei_pct`. Công thức `nei_pct` ghi rõ mẫu số là tổng
+   ánh sáng theo ô 500 m của bước NEI, không phải `sol`. Mô tả chỉ nêu định nghĩa và công thức, không
    kèm phần giới hạn.
 2. `backend/core/indicator_catalog.py: CATALOG`: thêm cùng các trường, cùng định nghĩa.
-3. `backend/core/public_fields.py: PUBLIC_FIELDS`: thêm 4 trường trên.
+3. `backend/core/public_fields.py: PUBLIC_FIELDS`: thêm 3 trường trên.
 4. `backend/core/chi_so.py: CODEBOOK`: thêm cột `nei_annual`; chạy lại để sinh bảng mô
    tả trường trong `CLAUDE.md`; thêm dòng `nei_annual` vào bảng "Bảng nào có cột nào".
 5. `backend/data/field_contract.py`, `scripts/doi_chieu_tu_dien.py`: thêm `nei_annual`
@@ -162,7 +162,7 @@ Giữ yêu cầu của cô: nhẹ, bản đồ đêm làm chủ đạo.
 ## Phần 8 — Test
 
 - `tests/test_nei_extract.py`: `--official` từ chối chạy thử/thiếu năm/tệp POI cũ;
-  `nei_annual.csv` có đúng và chỉ đúng các cột phần 2; `nei_pct` = 100 × l_ne / ntl_cell_sum.
+  `nei_annual.csv` có đúng và chỉ đúng các cột phần 2; `nei_pct` = 100 × l_ne / ntl_sum tính trong script; cột `ntl_sum`/`ntl_cell_sum` không có trong CSV.
 - `tests/test_app_api.py`: CODEBOOK ↔ CLAUDE.md ↔ dictionary ↔ CATALOG khớp; bảng
   `nei_annual` rỗng không làm hỏng API; endpoint trả đúng cột và **không** trả trường ở
   quyết định 8; Export có tệp NEI; không có cảnh báo NEI.
@@ -192,6 +192,6 @@ Giữ yêu cầu của cô: nhẹ, bản đồ đêm làm chủ đạo.
 ## Thứ tự chạy cho người dùng (sau khi xong mã)
 
 1. `python research\nei\02_extract_L_NE.py --manifest <...>\manifest_candidates.csv --official`
-2. Kiểm `data_processed\nei_annual.csv` (756 dòng, 12 cột) và `metadata\nei_method.json`.
+2. Kiểm `data_processed\nei_annual.csv` (756 dòng, 11 cột) và `metadata\nei_method.json`.
 3. `python -m backend.data.load_nei --csv data_processed\nei_annual.csv` (trên nhánh `night-app`).
 4. `python -m uvicorn backend.api.main:app --reload --port 8000`, mở bản đồ, chọn NEI.
