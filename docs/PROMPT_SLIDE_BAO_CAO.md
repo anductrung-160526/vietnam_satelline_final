@@ -29,65 +29,73 @@ giai đoạn 2004–2025, và xây dựng ứng dụng web VNGISDash.
   - (c) slide tiêu đề giữa, có câu dẫn, bên dưới chia 2 cột ngăn bởi vạch dọc, mỗi cột 2 khối icon + chữ.
 
 ## 2. Nội dung từng slide
-Không có slide bối cảnh chung. Vào thẳng vấn đề: đề tài đo cái gì, trả lời câu hỏi khoa học nào.
-Đặt mục tiêu theo cùng kiểu với các nghiên cứu tham khảo (nhận diện, đo lường, mô tả phân bố
-không gian–thời gian, kiểm chứng), không theo kiểu "xây phần mềm".
+Không có slide bối cảnh chung. Vào thẳng vấn đề, và diễn đạt đề tài bằng chính ngôn ngữ mục đích
+của các bài tham khảo: **nhận diện (identify) – đánh giá/đo lường (evaluate/measure) – mẫu hình
+không gian (spatial pattern) – kiểm chứng (validate) – cơ sở cho quy hoạch, chính sách**.
+Mỗi mục tiêu của đề tài phải chỉ rõ đang nối tiếp bài nào.
 
 1. **Bìa**:
-   - tiêu đề "Nhận diện và đo lường kinh tế đêm cấp tỉnh ở Việt Nam từ ảnh ánh sáng ban đêm";
-   - phụ đề: "Tách ánh sáng kinh tế đêm khỏi ánh sáng dân cư và đường giao thông, VIIRS 2014–2025";
+   - tiêu đề "Nhận diện và đánh giá kinh tế đêm cấp tỉnh ở Việt Nam từ ảnh ánh sáng ban đêm và dữ liệu POI";
+   - phụ đề: "Bộ chỉ số kinh tế đêm (NEI) 63 tỉnh, VIIRS 2014–2025";
    - tên sinh viên, giảng viên hướng dẫn, ngày báo cáo `[ĐIỀN]`.
-2. **Vấn đề nghiên cứu** (bố cục c, câu dẫn một dòng):
-   - "Ánh sáng ban đêm phản ánh tổng hoạt động con người, nhưng không phải mọi ánh sáng đều là kinh tế đêm."
-   - Cột trái, vấn đề:
-     - tổng ánh sáng đêm (NTL) gộp chung nhà ở, đường, công nghiệp và dịch vụ đêm;
-     - dùng thẳng NTL làm thước đo kinh tế đêm sẽ thổi phồng vùng đông dân và vùng công nghiệp.
-   - Cột phải, cách tiếp cận:
-     - phân rã NTL thành các thành phần;
-     - lấy phần vượt trội so với mức "nền dân cư–đường" tại nơi có dịch vụ đêm làm thước đo kinh tế đêm.
-3. **Câu hỏi nghiên cứu** (bố cục b, 4 khối icon, mỗi khối một câu hỏi + một dòng cách trả lời):
+2. **Vấn đề khoa học** (bố cục c). Câu dẫn: "Ánh sáng đêm phản ánh cường độ hoạt động ban đêm,
+   nhưng không tự phân biệt được đâu là kinh tế đêm."
+   - Cột trái, hai giới hạn đã được các nghiên cứu chỉ ra:
+     - ánh sáng đêm không tránh được ảnh hưởng của đèn đường, sân bay, nhà máy, nên ước lượng kinh tế đêm bị sai lệch (Cui et al., 2021);
+     - POI cho biết vị trí cơ sở kinh doanh đêm nhưng không cho biết cường độ hoạt động (Cui et al., 2021);
+     - nhận diện bằng một nguồn dữ liệu đơn lẻ thì kém tin cậy (Wan et al., 2024);
+     - bản thân ảnh vệ tinh có thể tạo "đơn vị chính xác giả" (Ou et al., 2024).
+   - Cột phải, hướng giải quyết của đề tài:
+     - kết hợp ánh sáng đêm (cường độ) với POI (vị trí);
+     - không cộng gộp hai nguồn mà **tách bỏ** phần ánh sáng dân cư, đường, công nghiệp, sân bay, cảng trước khi đo kinh tế đêm.
+3. **Mục tiêu và câu hỏi nghiên cứu** (bố cục b, 4 khối icon; mỗi khối ghi câu hỏi + bài tham khảo cùng hướng):
+   - **Mục tiêu tổng quát:** nhận diện và đánh giá kinh tế đêm Việt Nam ở cấp tỉnh từ dữ liệu đa nguồn, tạo bộ dữ liệu chỉ số kinh tế đêm làm cơ sở tham khảo cho quy hoạch và chính sách (cùng mục tiêu với Cui et al., 2021 cho Trung Quốc).
    - **CH1. Nhận diện:**
-     - câu hỏi: phần ánh sáng nào là kinh tế đêm?
-     - cách trả lời: mô hình phần dư trên lưới 500 m, kết hợp điểm dịch vụ đêm (POI).
+     - câu hỏi: phần ánh sáng đêm nào thực sự do hoạt động kinh tế đêm tạo ra?
+     - cùng hướng: Cui 2021, Wan 2024.
    - **CH2. Đo lường:**
-     - câu hỏi: quy mô và tỷ trọng kinh tế đêm của từng tỉnh là bao nhiêu?
-     - cách trả lời: chỉ số L_NE và NEI (%) cho 63 tỉnh.
-   - **CH3. Phân bố không gian:**
-     - câu hỏi: kinh tế đêm tập trung ở đâu, có cấu trúc lõi–ngoại vi không?
-     - cách trả lời: so sánh như Yan 2024 và Ou 2024.
-   - **CH4. Biến động thời gian:**
-     - câu hỏi: kinh tế đêm thay đổi thế nào 2014–2025, theo năm và theo tháng (mùa vụ)?
-     - kèm câu hỏi kiểm chứng: NEI có quan hệ với GRDP không?
-4. **Tổng quan tài liệu (1)** (bố cục b, 4 khối; mỗi khối ghi mục đích khoa học, dữ liệu, phương pháp, phát hiện):
+     - câu hỏi: xây dựng chỉ số nào để đo quy mô và mức độ kinh tế đêm của từng tỉnh?
+     - cùng hướng: CNEI của Cui 2021, NTEVI của Lin 2022.
+   - **CH3. Mẫu hình không gian:**
+     - câu hỏi: kinh tế đêm phân bố thế nào giữa 63 tỉnh, có cấu trúc lõi–ngoại vi và khác biệt Bắc–Nam không?
+     - cùng hướng: Yan 2024, Ou 2024, Cui 2021.
+   - **CH4. Biến động và kiểm chứng:**
+     - câu hỏi: kinh tế đêm biến động thế nào theo thời gian (năm, tháng), và chỉ số có phù hợp với số liệu kinh tế (GRDP) không?
+     - cùng hướng: Lin 2022 kiểm chứng với chỉ số kinh tế; Cui 2021 kiểm chứng với số liệu thống kê.
+4. **Tổng quan tài liệu** (bố cục b, 4 khối; mỗi khối ghi **mục đích – dữ liệu – phương pháp – phát hiện**, trích đúng mục đích tác giả tự nêu):
    - Cui và cộng sự (2021), *IEEE GRSL*:
-     - mục đích: nhận diện và đánh giá kinh tế đêm Trung Quốc ở nhiều cấp;
-     - phương pháp: chỉ số CNEI = cường độ NPP-VIIRS × mật độ POI;
-     - kiểm chứng: số liệu kinh doanh;
-     - phát hiện: phương Nam cao hơn phương Bắc, kết tụ cấp huyện mạnh hơn cấp thành phố.
-   - Lin và cộng sự (2022), *NTEVI*:
-     - mục đích: đo sức sống kinh tế đêm đa chiều;
-     - dữ liệu và phương pháp: 44 chỉ tiêu cung–cầu, 6 tiểu ngành, giao dịch theo giờ và điện ban đêm (Chiết Giang 2019–2020);
-     - phát hiện: NTEVI tương quan chặt với chỉ số ánh sáng đêm, nên ánh sáng đêm là đại diện hợp lệ.
+     - mục đích: "nhận diện và đánh giá kinh tế đêm Trung Quốc từ nhiều góc độ", tạo bộ dữ liệu chỉ số kinh tế đêm;
+     - phương pháp: chỉ số CNEI kết hợp NPP-VIIRS với POI, kiểm chứng bằng báo cáo kinh doanh và thống kê;
+     - phát hiện: miền Nam cao hơn miền Bắc; kết tụ cấp huyện mạnh hơn cấp thành phố.
+   - Lin và cộng sự (2022):
+     - mục đích: xây chỉ số sức sống kinh tế đêm đa chiều (NTEVI) cho Chiết Giang, 11 thành phố, 90 huyện;
+     - dữ liệu: 44 chỉ tiêu cung–cầu, 6 tiểu ngành; giao dịch theo giờ, điện ban đêm;
+     - phát hiện: NTEVI tương quan chặt với chỉ số ánh sáng đêm và chỉ số kinh tế, giúp nhận ra khác biệt vùng và thời gian (COVID-19).
    - Yan, Zou, Liu (2024), *Applied Sciences*:
-     - mục đích: tìm mẫu hình không gian và nhân tố ảnh hưởng;
-     - dữ liệu: POI + NTL, đồng bằng sông Dương Tử;
-     - phát hiện: cấu trúc lõi–ngoại vi; chính sách, hạ tầng là nhân tố.
+     - mục đích: tìm mẫu hình không gian và cơ chế ảnh hưởng của kinh tế đêm, làm tham chiếu cho quy hoạch vùng;
+     - dữ liệu: POI + ánh sáng đêm, đồng bằng sông Dương Tử;
+     - phát hiện: cấu trúc lõi–ngoại vi, chồng khớp với hệ thống đô thị hành chính.
    - Wan và cộng sự (2024), *IJGI*:
-     - mục đích: nhận diện phân cấp cụm kinh tế đêm;
-     - phương pháp: hợp nhất NTL + POI + check-in, phát hiện điểm nóng hai bước.
-5. **Tổng quan tài liệu (2)** + khoảng trống (bố cục c):
-   - Ou và cộng sự (2024), *Applied Spatial Analysis and Policy*:
-     - nội dung: góc quan sát của ảnh Black Marble ảnh hưởng độ chính xác nhận diện cụm kinh tế đêm;
-     - phát hiện: ảnh gần thiên đỉnh (near-nadir) chính xác hơn, hạn chế "đơn vị chính xác giả".
-   - Cột khoảng trống:
-     - nghiên cứu tập trung ở Trung Quốc, cấp đô thị;
-     - phụ thuộc dữ liệu giao dịch, check-in khó có ở Việt Nam;
-     - đa số cộng gộp NTL với POI, chưa tách ánh sáng dân cư và đường;
-     - chưa có chuỗi cấp tỉnh toàn quốc cho Việt Nam.
-6. **Đóng góp của đề tài** (3 khối):
-   - (1) phương pháp phân rã ánh sáng dựa trên phần dư, chỉ dùng dữ liệu mở;
-   - (2) chuỗi NEI 63 tỉnh, 2014–2025, theo năm và theo tháng;
-   - (3) công cụ web VNGISDash để tra cứu và xuất dữ liệu.
+     - mục đích: nhận diện định lượng cấp bậc và ranh giới cụm kinh tế đêm;
+     - phương pháp: hợp nhất ánh sáng đêm + POI + check-in (bên cung và bên cầu), phát hiện điểm nóng hai bước (Getis-Ord Gi*);
+     - đóng góp: khắc phục giới hạn của dữ liệu đơn nguồn.
+5. **Tổng quan (tiếp) và khoảng trống** (bố cục c):
+   - Cột trái, Ou và cộng sự (2024), *Applied Spatial Analysis and Policy*:
+     - mục đích: đánh giá ảnh hưởng của góc quan sát vệ tinh tới độ chính xác nhận diện cụm kinh tế đêm (Black Marble + POI, Thượng Hải);
+     - phát hiện: ảnh gần thiên đỉnh chính xác nhất; cấu trúc tâm–ngoại vi.
+   - Cột phải, khoảng trống:
+     - các nghiên cứu đều ở Trung Quốc, cấp đô thị hoặc vùng;
+     - dữ liệu giao dịch, check-in khó tiếp cận ở Việt Nam;
+     - cách kết hợp NTL–POI phổ biến là cộng gộp hoặc nhân chỉ số, chưa loại trực tiếp ánh sáng dân cư–đường mà Cui 2021 đã nêu là nguồn sai lệch;
+     - chưa có bộ chỉ số kinh tế đêm cấp tỉnh, chuỗi nhiều năm cho Việt Nam.
+6. **Đóng góp của đề tài** (3 khối, viết theo cách Wan 2024 liệt kê đóng góp):
+   - (1) **Phương pháp:**
+     - nhận diện kinh tế đêm bằng mô hình phần dư;
+     - ánh sáng dân cư và đường được mô hình hóa rồi loại ra;
+     - công nghiệp, cảng, sân bay bị che;
+     - chỉ dùng dữ liệu mở (VIIRS, OpenStreetMap, WorldPop).
+   - (2) **Dữ liệu:** bộ chỉ số kinh tế đêm 63 tỉnh, 2014–2025, theo năm và theo tháng, như bộ dữ liệu CNEI của Cui 2021.
+   - (3) **Ứng dụng:** công cụ web VNGISDash giúp tra cứu và xuất dữ liệu, làm cơ sở tham khảo cho quy hoạch và chính sách.
 7. **Dữ liệu** (bảng gọn):
 
    | Nguồn | Giai đoạn | Độ phân giải / ghi chú |
@@ -133,7 +141,9 @@ không gian–thời gian, kiểm chứng), không theo kiểu "xây phần mề
       - mở rộng xuống cấp xã;
       - dùng ảnh gần thiên đỉnh;
       - kiểm chứng bằng thống kê bán lẻ, du lịch (như Cui 2021, Lin 2022).
-16. **Kết luận + Cảm ơn**: bố cục giống bìa, 3 ý trả lời ngắn cho các câu hỏi nghiên cứu, dòng "Xin cảm ơn quý thầy cô — rất mong nhận góp ý".
+16. **Kết luận + Cảm ơn**: bố cục giống bìa. Trả lời ngắn từng câu hỏi CH1–CH4; mỗi câu kèm
+    một câu so sánh với phát hiện của bài tham khảo tương ứng (ví dụ: có/không thấy cấu trúc lõi–ngoại vi
+    như Yan 2024), số liệu để `[ĐIỀN]`; dòng "Xin cảm ơn quý thầy cô — rất mong nhận góp ý".
 
 ## 3. Yêu cầu khác
 - Trích nguồn ngắn ở chân slide tổng quan, ví dụ "Cui et al., 2021".
