@@ -338,25 +338,23 @@ async function dungManKinhTe(){
     const regression=data.regression_rows;
     if(economySelectedFields===null)economySelectedFields=new Set(allColumns.map(c=>c.field));
     const visible=allColumns.filter(c=>economySelectedFields.has(c.field));
-    const families=[];
-    for(const stage of ['Raw','Processed']){
-      const group=allColumns.filter(c=>c.stage===stage);
-      families.push(`<h3 class="indicator-section">${stage==='Raw'?'Dữ liệu đầu vào · Raw':'Chỉ số tính toán · Processed'}</h3><ul class="ds">`+group.map(c=>`<li class="indicator-row"><label><input type="checkbox" data-economy-field="${c.field}"${economySelectedFields.has(c.field)?' checked':''}><span>${thoat(c.name)}</span></label>${indicatorInfoButton(c)}</li>`).join('')+'</ul>');
-    }
+    // Một danh sách chung (không tách Raw/Processed), có nút chọn/bỏ chọn tất cả.
+    const families=['<div class="economy-select-all"><button type="button" data-economy-all="1">Chọn tất cả</button><button type="button" data-economy-all="0">Bỏ chọn tất cả</button></div><ul class="ds">'
+      +allColumns.map(c=>`<li class="indicator-row"><label><input type="checkbox" data-economy-field="${c.field}"${economySelectedFields.has(c.field)?' checked':''}><span>${thoat(c.name)}</span></label>${indicatorInfoButton(c)}</li>`).join('')+'</ul>'];
     $('economy-indicators').innerHTML=families.join('');
+    $('economy-indicators').onclick=event=>{const all=event.target.dataset.economyAll;if(all===undefined)return;economySelectedFields=new Set(all==='1'?allColumns.map(c=>c.field):[]);dungManKinhTe();};
     $('economy-indicators').onchange=event=>{const field=event.target.dataset.economyField;if(!field)return;event.target.checked?economySelectedFields.add(field):economySelectedFields.delete(field);dungManKinhTe();};
     if(visible.length)params.set('fields',data.columns.filter(c=>c.field==='predicted_gdp' || economySelectedFields.has(c.field)).map(c=>c.field).join(','));
     const columns=[{field:'province_name',name:'Tỉnh',stage:'identity'},{field:'year',name:'Năm',stage:'identity'},{field:'month',name:'Tháng',stage:'identity'},...visible];
     const cell=(r,f)=>f==='province_name'?thoat(r[f]):['year','month'].includes(f)?String(r[f]??0):dinhDang(r[f],2)??'—';
-    const groups=[['identity','Định danh'],['Raw','Dữ liệu đầu vào · Raw'],['Processed','Chỉ số tính toán · Processed']].map(([stage,label])=>{const count=columns.filter(c=>c.stage===stage).length;return count?`<th colspan="${count}" class="economy-group-${stage}">${label}</th>`:'';}).join('');
     const fitCard=b=>{const fit=data.hoi_quy[b];return `<article class="fit-card"><h3>${label(b)}</h3>`
       +`<p>β = ${dinhDang(fit.beta,4)??'—'} · R² = ${dinhDang(fit.r2,4)??'—'} · n = ${data.paired_count}</p>`
       +`<small>${fit.beta==null ? 'Chưa đủ quan sát dương hoặc phương sai để khớp hồi quy.' : 'ln(GRDP) = '+dinhDang(fit.alpha,4)+' + ('+dinhDang(fit.beta,4)+') × ln(SOL)'}</small></article>`;};
     $('economy-results').innerHTML=`<h2>Ánh sáng ban đêm và GRDP</h2><p>${thoat(scope)} · ${first}–${last}. GRDP: tỷ đồng; SOL: thang đo theo nguồn ảnh.</p>`
       +(!regression.some(r=>r.grdp_so_sanh!=null || r.grdp_hien_hanh!=null)?'<p class="canh">Chưa tìm thấy GRDP năm trong database đang mở; kiểm tra bộ dữ liệu đã nạp.</p>':'');
-    $('economy-data-results').innerHTML=`<p class="nho">Bảng ${$('economy-frequency').value==='annual'?'theo năm':$('economy-frequency').value==='monthly'?'theo tháng':'năm và tháng'} · Định danh → Raw → Processed.</p>`
+    $('economy-data-results').innerHTML=`<p class="nho">Bảng ${$('economy-frequency').value==='annual'?'theo năm':$('economy-frequency').value==='monthly'?'theo tháng':'năm và tháng'}.</p>`
       +'<div class="economy-table-scroll"><table id="economy-data-table"><thead><tr>'
-      +groups+'</tr><tr>'+columns.map(c=>`<th title="${thoat(c.definition || c.name)}">${thoat(c.name)}</th>`).join('')+'</tr></thead><tbody>'
+      +columns.map(c=>`<th title="${thoat(c.definition || c.name)}">${thoat(c.name)}</th>`).join('')+'</tr></thead><tbody>'
       +data.dong.slice(0,100).map(r=>'<tr>'+columns.map(c=>`<td>${cell(r,c.field)}</td>`).join('')+'</tr>').join('')+'</tbody></table></div><div class="chan-bang economy-pages"><button id="economy-prev" type="button">← Trang trước</button><span id="economy-page"></span><button id="economy-next" type="button">Trang sau →</button></div>'
       +`<p class="nho">${data.dong.length} dòng (phân trang 100 dòng; CSV gồm toàn bộ). Ô thiếu giữ trống; GRDP chỉ có ở dòng năm.</p>`
       +(visible.length?`<a class="asset-link" href="/api/demo/economy.csv?${params}">Tải CSV theo bộ lọc</a>`:'<p class="nho">Chọn chỉ số trong bộ lọc để xuất CSV.</p>');
