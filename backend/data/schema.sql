@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS province(
 -- Chỉ số ảnh đêm theo năm: DMSP 2004-2013, VIIRS 2014-2025.
 CREATE TABLE IF NOT EXISTS ntl_annual(
   province_code TEXT NOT NULL, province_name TEXT, year INTEGER NOT NULL, source TEXT,
-  sol REAL,                  -- quy mô: tổng độ sáng, SAU khi trừ nền
+  sol REAL,                  -- tổng ánh sáng đêm (mọi nguồn), SAU khi lọc nền; phần kinh tế đêm là nei_annual.l_ne
   sol_raw REAL,              -- tổng trước khi trừ nền, để đo tác động bước lọc
   background_threshold REAL, -- ngưỡng nền: VIIRS 0,5; DMSP 0 (stable_lights đã loại nền)
   background_pixels INTEGER, -- số điểm dưới ngưỡng nền
@@ -94,6 +94,29 @@ CREATE TABLE IF NOT EXISTS economy(
   PRIMARY KEY(province_code,year)
 );
 
+-- Chỉ số kinh tế đêm (NEI) theo năm, VIIRS 2014–2025. Tính offline bằng
+-- research/nei/02_extract_L_NE.py --official, nạp bằng python -m backend.data.load_nei.
+-- NTL = L_res + L_road + L_ind + L_NE + ε. Bảng rỗng là trạng thái hợp lệ: app vẫn chạy.
+CREATE TABLE IF NOT EXISTS nei_annual(
+  province_code TEXT NOT NULL, province_name TEXT,
+  year INTEGER NOT NULL,
+  month INTEGER NOT NULL DEFAULT 0,  -- luôn 0: dòng theo năm
+  period TEXT, frequency TEXT, source TEXT,
+  area_km2 REAL,             -- diện tích tự nhiên, cùng định nghĩa ntl_annual
+  l_res_road REAL,           -- ánh sáng nhà ở + đường do mô hình OLS dự đoán
+  l_ne REAL,                 -- ánh sáng kinh tế đêm: phần dư vượt ngưỡng ở ô có quán, không bị che
+  -- 100 × l_ne / tổng ánh sáng theo ô 500 m của bước NEI. Mẫu số KHÔNG phải sol và
+  -- không lưu ở bảng này; không chia l_ne cho sol.
+  nei_pct REAL,
+  PRIMARY KEY(province_code,year)
+);
+
+-- Mỗi lần nạp nei_annual một dòng: truy được bảng đang dùng đến từ tệp nào.
+CREATE TABLE IF NOT EXISTS nei_provenance(
+  loaded_at TEXT PRIMARY KEY, csv_path TEXT NOT NULL, csv_sha256 TEXT NOT NULL,
+  method_path TEXT, method_sha256 TEXT, rows INTEGER NOT NULL
+);
+
 -- Ảnh COG phục vụ bản đồ: mỗi (loại, năm, tháng) một ảnh. Sổ tay nội bộ của app.
 CREATE TABLE IF NOT EXISTS cog_image(
   kind TEXT NOT NULL,          -- 'NTL' hoặc 'DAY'
@@ -119,3 +142,4 @@ CREATE TABLE IF NOT EXISTS source_image(
 
 CREATE INDEX IF NOT EXISTS ix_ntl_year ON ntl_annual(year);
 CREATE INDEX IF NOT EXISTS ix_ntl_thang ON ntl_monthly(year,month);
+CREATE INDEX IF NOT EXISTS ix_nei_year ON nei_annual(year);

@@ -135,11 +135,13 @@ def main():
     nguoc = {v: k for k, v in FIELD_ALIASES.items()}
     tinh_duoc = set(NIGHT_DATA_FIELDS) | set(NIGHT_ECONOMY_FIELDS)
     tinh_duoc |= {nguoc[f] for f in tinh_duoc if f in nguoc}
+    # nei_annual không do calculate_ntl tính mà do research/nei/02_extract_L_NE.py --official.
+    tinh_duoc |= {'l_res_road', 'l_ne', 'nei_pct'}
 
     cn = sqlite3.connect(a.db) if a.db.exists() else None
     cur = cn.cursor() if cn else None
     bang_dem = ['ntl_annual', 'ntl_monthly', 'demo_result', 'light_class_summary']
-    bang_kt = ['economy_prices', 'economy', 'demo_result']
+    bang_kt = ['economy_prices', 'economy', 'demo_result', 'nei_annual']
 
     print(f'Từ điển      : {len(tu_dien)} trường · {TU_DIEN.relative_to(GOC)}')
     print(f'calculate_ntl: {len(NIGHT_DATA_FIELDS)} night_data + '

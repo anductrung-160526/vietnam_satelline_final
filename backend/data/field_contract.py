@@ -25,4 +25,16 @@ def check_fields(directory):
             if field in ('tnl_ma3','tnl_mom_growth_pct'):sql='demo_result JSON';note='Không thay bằng sol_ma3 hoặc sol_change_mom_pct vì khác cửa sổ.'
             if field in ('avg_rad','cf_cvg'):sql='demo_asset';note='CSV tính lại là tham chiếu băng đầu vào đã lọc; Raw trên app là ảnh raw đã đăng ký, ghi rõ giai đoạn nguồn.'
             result.append(dict(table=table,field=field,sql_or_api_alias=sql,in_dictionary=True,note=note))
+    # nei_annual.csv (research/nei --official) nằm cùng thư mục nếu có; không bắt buộc.
+    nei=Path(directory)/'nei_annual.csv'
+    if nei.is_file():
+        from .load_nei import COLUMNS
+        with nei.open(encoding='utf-8-sig',newline='') as stream:
+            actual=csv.DictReader(stream).fieldnames or []
+        if actual!=COLUMNS:raise ValueError('nei_annual.csv không đúng 11 cột chính thức.')
+        missing=[f for f in ('l_res_road','l_ne','nei_pct') if f not in names]
+        if missing:raise ValueError('Dictionary thiếu trường NEI: '+', '.join(missing))
+        for field in ('l_res_road','l_ne','nei_pct'):
+            result.append(dict(table='nei_annual',field=field,sql_or_api_alias=field,in_dictionary=True,
+                               note='Tính offline bằng research/nei/02_extract_L_NE.py --official; mẫu số nei_pct không phải sol.'))
     return result

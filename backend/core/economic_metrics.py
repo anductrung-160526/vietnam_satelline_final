@@ -50,7 +50,7 @@ def add_economic_metrics(rows, observations, prices, basis, fits):
         for field, column in OBSERVATION_FIELDS.items():
             row[field] = observation.get(column)
 
-        # Mật độ kinh tế đêm theo ánh sáng: SOL chia diện tích tự nhiên tỉnh.
+        # Mật độ ánh sáng đêm: SOL chia diện tích tự nhiên tỉnh.
         area = observation.get('area_km2')
         row['sol_density'] = row['sol'] / area if row['sol'] is not None and area and area > 0 else None
 

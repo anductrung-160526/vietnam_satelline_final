@@ -169,7 +169,7 @@ class ApiTest(unittest.TestCase):
         wide = self.client.get('/api/panel.csv', params={'chi_so': 'sol', 'nam_tu': 2004,
                                                          'nam_den': 2006}).content.decode('utf-8-sig')
         self.assertIn('province_code,province_name,chi_so,don_vi,source,2004,2005,2006', wide)
-        self.assertIn('# Quy mô kinh tế đêm theo ánh sáng (SOL)', wide)
+        self.assertIn('# Tổng ánh sáng đêm (SOL)', wide)
         self.assertIn('01,Hà Nội', wide)
         long = self.client.get('/api/panel.csv', params={'chi_so': 'sol', 'dang': 'dai'}
                                ).content.decode('utf-8-sig')

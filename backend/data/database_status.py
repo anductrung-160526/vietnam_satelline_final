@@ -4,7 +4,7 @@ from pathlib import Path
 from .purge_simulated import hide_simulated
 
 TABLES=('province','ntl_annual','ntl_monthly','economy','economy_prices','demo_asset','light_class','light_class_summary',
-        'demo_result','demo_dataset','demo_provenance','demo_asset_check','spatial_run','cog_image')
+        'demo_result','demo_dataset','demo_provenance','demo_asset_check','spatial_run','cog_image','nei_annual')
 
 
 def inspect_database(db):

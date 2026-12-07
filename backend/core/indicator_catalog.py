@@ -126,14 +126,14 @@ CATALOG = {'province_code': {'field': 'province_code',
              'unit': 'U',
              'frequency': 'Năm/tháng'},
  'sol': {'field': 'sol',
-         'name': 'Quy mô kinh tế đêm theo ánh sáng (SOL)',
+         'name': 'Tổng ánh sáng đêm (SOL)',
          'table': 'Night Economy',
          'group': 'Tổng ánh sáng',
          'stage': 'Processed',
-         'definition': 'Chỉ báo đại diện cho quy mô hoạt động kinh tế đêm, đo bằng tổng bức xạ của '
-                       'các pixel hợp lệ đạt ngưỡng nền trong tỉnh. Chỉ số phản ánh ánh sáng quan '
-                       'sát được; không đo trực tiếp doanh thu hoặc giá trị gia tăng của kinh tế '
-                       'đêm.',
+         'definition': 'Tổng ánh sáng đêm (NTL) sau lọc nền: tổng bức xạ của các pixel hợp lệ đạt '
+                       'ngưỡng nền trong tỉnh, gồm ánh sáng nhà ở, đường, công nghiệp và kinh tế '
+                       'đêm. Thành phần kinh tế đêm của sol là l_ne ở bảng nei_annual; không chia '
+                       'l_ne cho sol.',
          'formula': 'S = tổng R_i × 1[R_i ≥ b]. Pixel dưới nền đóng góp 0; không lấy R_i trừ b.',
          'unit': 'U',
          'frequency': 'Năm/tháng'},
@@ -262,13 +262,12 @@ CATALOG = {'province_code': {'field': 'province_code',
                                'unit': '%',
                                'frequency': 'Năm/tháng'},
  'sol_density': {'field': 'sol_density',
-                 'name': 'Mật độ kinh tế đêm theo ánh sáng',
+                 'name': 'Mật độ ánh sáng đêm',
                  'table': 'Night Economy',
                  'group': 'Mật độ ánh sáng',
                  'stage': 'Processed',
-                 'definition': 'Chỉ báo mật độ hoạt động kinh tế đêm dựa trên tổng bức xạ sau lọc '
-                               'nền trên một đơn vị diện tích tự nhiên tỉnh. Không phải mật độ GDP '
-                               'hoặc dân số.',
+                 'definition': 'Mật độ ánh sáng đêm: tổng bức xạ sau lọc nền trên một đơn vị diện '
+                               'tích tự nhiên tỉnh. Không phải mật độ GDP hoặc dân số.',
                  'formula': 'SOL / diện tích tự nhiên tỉnh, diện tích phải dương; dùng SOL chưa '
                             'hiệu chỉnh.',
                  'unit': 'U/km²',
@@ -295,7 +294,7 @@ CATALOG = {'province_code': {'field': 'province_code',
                         'unit': '%',
                         'frequency': 'Tháng'},
  'sol_ma3': {'field': 'sol_ma3',
-             'name': 'Quy mô kinh tế đêm trung bình ba tháng lịch',
+             'name': 'Tổng ánh sáng đêm trung bình ba tháng lịch',
              'table': 'Night Economy',
              'group': 'Chuỗi thời gian',
              'stage': 'Processed',
@@ -307,7 +306,7 @@ CATALOG = {'province_code': {'field': 'province_code',
              'unit': 'U',
              'frequency': 'Tháng'},
  'sol_change_mom_pct': {'field': 'sol_change_mom_pct',
-                        'name': 'Tốc độ thay đổi quy mô kinh tế đêm theo tháng',
+                        'name': 'Tốc độ thay đổi tổng ánh sáng đêm theo tháng',
                         'table': 'Night Economy',
                         'group': 'Chuỗi thời gian',
                         'stage': 'Processed',
@@ -316,7 +315,7 @@ CATALOG = {'province_code': {'field': 'province_code',
                         'unit': '%',
                         'frequency': 'Tháng'},
  'sol_change_yoy_pct': {'field': 'sol_change_yoy_pct',
-                        'name': 'Tốc độ thay đổi quy mô kinh tế đêm so với cùng kỳ',
+                        'name': 'Tốc độ thay đổi tổng ánh sáng đêm so với cùng kỳ',
                         'table': 'Night Economy',
                         'group': 'Chuỗi thời gian',
                         'stage': 'Processed',
@@ -325,13 +324,13 @@ CATALOG = {'province_code': {'field': 'province_code',
                         'unit': '%',
                         'frequency': 'Tháng'},
  'sol_change_pct': {'field': 'sol_change_pct',
-                    'name': 'Tốc độ thay đổi quy mô kinh tế đêm theo năm',
+                    'name': 'Tốc độ thay đổi tổng ánh sáng đêm theo năm',
                     'table': 'Night Economy',
                     'group': 'Chuỗi thời gian',
                     'stage': 'Processed',
-                    'definition': 'Tốc độ thay đổi chỉ báo quy mô kinh tế đêm theo ánh sáng so với '
-                                  'năm liền trước. Chỉ so sánh khi cùng nguồn ảnh; không tính qua '
-                                  'mốc đổi DMSP F16/F18 năm 2010 hoặc DMSP–VIIRS năm 2014.',
+                    'definition': 'Tốc độ thay đổi tổng ánh sáng đêm so với năm liền trước. Chỉ so '
+                                  'sánh khi cùng nguồn ảnh; không tính qua mốc đổi DMSP F16/F18 '
+                                  'năm 2010 hoặc DMSP–VIIRS năm 2014.',
                     'formula': '100 × (SOL_y / SOL_y−1 − 1); thiếu hoặc mẫu số không dương thì '
                                'trống.',
                     'unit': '%',
@@ -352,10 +351,10 @@ CATALOG = {'province_code': {'field': 'province_code',
                  'table': 'Night Data',
                  'group': 'Lớp sáng',
                  'stage': 'Processed',
-                 'definition': 'Mã lớp 0 Không sáng; 1 Sáng yếu; 2 Sáng trung bình; 3 Sáng mạnh; '
-                               '4 Sáng cực mạnh. NoData=255 không phải lớp 0.',
-                 'formula': 'searchsorted(mốc, R_i, side=right) với mốc Jenks k=4 của nguồn; '
-                            'bằng mốc thuộc lớp cao hơn.',
+                 'definition': 'Mã lớp 0 Không sáng; 1 Sáng yếu; 2 Sáng trung bình; 3 Sáng mạnh; 4 '
+                               'Sáng cực mạnh. NoData=255 không phải lớp 0.',
+                 'formula': 'searchsorted(mốc, R_i, side=right) với mốc Jenks k=4 của nguồn; bằng '
+                            'mốc thuộc lớp cao hơn.',
                  'unit': '0–4',
                  'frequency': 'Năm/tháng'},
  'lower_bound': {'field': 'lower_bound',
@@ -417,8 +416,8 @@ CATALOG = {'province_code': {'field': 'province_code',
                     'group': 'Lớp sáng',
                     'stage': 'Processed',
                     'definition': 'Di sản của bộ ngưỡng cũ. Bộ Jenks KHÔNG có năm tham chiếu nên '
-                                  'cột này bằng 0; giai đoạn của ảnh trung bình ghi ở '
-                                  'method.json (mean_period_years).',
+                                  'cột này bằng 0; giai đoạn của ảnh trung bình ghi ở method.json '
+                                  '(mean_period_years).',
                     'formula': '0 với bộ Jenks; ngưỡng cố định giữa các năm/tháng.',
                     'unit': 'năm (0 = không dùng)',
                     'frequency': 'Theo bộ ngưỡng'},
@@ -437,9 +436,9 @@ CATALOG = {'province_code': {'field': 'province_code',
                           'table': 'Night Economy',
                           'group': 'Quan hệ ánh sáng–GRDP',
                           'stage': 'Processed',
-                          'definition': 'Tỷ số tăng trưởng quy mô kinh tế đêm theo ánh sáng và '
-                                        'tăng trưởng GRDP trong cùng hai năm liên tiếp. Không đồng '
-                                        'nhất với hệ số beta của hồi quy log–log.',
+                          'definition': 'Tỷ số tăng trưởng tổng ánh sáng đêm và tăng trưởng GRDP '
+                                        'trong cùng hai năm liên tiếp. Không đồng nhất với hệ số '
+                                        'beta của hồi quy log–log.',
                           'formula': '(phần trăm thay đổi SOL) / (phần trăm thay đổi GRDP); tăng '
                                      'trưởng GRDP bằng 0 hoặc thiếu tham chiếu thì trống.',
                           'unit': 'không thứ nguyên',
@@ -466,7 +465,45 @@ CATALOG = {'province_code': {'field': 'province_code',
                                  'nguồn ảnh và cùng cơ sở giá.',
                    'formula': 'SOL / GRDP, chỉ khi GRDP dương.',
                    'unit': 'U/tỷ đồng',
-                   'frequency': 'Năm'}}
+                   'frequency': 'Năm'},
+ 'l_res_road': {'field': 'l_res_road',
+                'name': 'Ánh sáng nhà ở và đường (L_res + L_road)',
+                'table': 'Night Economy',
+                'group': 'Kinh tế đêm (NEI)',
+                'stage': 'Processed',
+                'definition': 'Phần ánh sáng đêm do nhà ở và chiếu sáng đường, ước lượng bằng mô '
+                              'hình OLS theo mật độ dân số, mật độ đường và diện tích nhà ở trên '
+                              'lưới 500 m. Mô hình học trên các ô nhà ở thuần: đông dân, không có '
+                              'điểm dịch vụ đêm, không thuộc vùng công nghiệp, cảng, sân bay hoặc '
+                              'thanh long thắp đèn.',
+                'formula': 'L_res+road = tổng_ô max(0, f_OLS(mật độ dân, mật độ đường, diện tích '
+                           'nhà ở)); NTL ô = trung vị ảnh VIIRS tháng.',
+                'unit': 'U',
+                'frequency': 'Năm'},
+ 'l_ne': {'field': 'l_ne',
+          'name': 'Ánh sáng kinh tế đêm (L_NE)',
+          'table': 'Night Economy',
+          'group': 'Kinh tế đêm (NEI)',
+          'stage': 'Processed',
+          'definition': 'Phần ánh sáng đêm do hoạt động kinh tế đêm: phần dư so với ánh sáng nhà ở '
+                        'và đường, chỉ tính ở ô có điểm dịch vụ mở khuya (bộ strict của '
+                        'OpenStreetMap) không thuộc vùng bị che, và chỉ khi phần dư vượt ngưỡng '
+                        'phân vị 95 của sai số mô hình; ô khác bằng 0.',
+          'formula': 'L_NE = tổng_ô (NTL_ô − L_res+road_ô) × 1[ô có điểm strict, không bị che, '
+                     'phần dư > q95 out-of-fold].',
+          'unit': 'U',
+          'frequency': 'Năm'},
+ 'nei_pct': {'field': 'nei_pct',
+             'name': 'Chỉ số kinh tế đêm (NEI)',
+             'table': 'Night Economy',
+             'group': 'Kinh tế đêm (NEI)',
+             'stage': 'Processed',
+             'definition': 'Tỷ trọng ánh sáng kinh tế đêm trong tổng ánh sáng đêm của tỉnh. Mẫu số '
+                           'là tổng ánh sáng theo ô 500 m của bước NEI (trung vị tháng theo ô, bỏ '
+                           'pixel cf_cvg < 2, bỏ ô biển), không phải sol; không chia l_ne cho sol.',
+             'formula': '100 × L_NE / tổng_ô NTL_ô.',
+             'unit': '%',
+             'frequency': 'Năm'}}
 
 ECONOMY_FIELDS = ['grdp_so_sanh',
  'grdp_hien_hanh',
@@ -490,6 +527,9 @@ ECONOMY_FIELDS = ['grdp_so_sanh',
  'light_gdp_elasticity',
  'sol_gdp_ratio',
  'predicted_gdp',
+ 'l_res_road',
+ 'l_ne',
+ 'nei_pct',
  'sol_change_mom_pct',
  'sol_change_yoy_pct',
  'sol_ma3']

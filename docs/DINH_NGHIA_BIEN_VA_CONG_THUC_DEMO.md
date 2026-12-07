@@ -26,7 +26,7 @@ sol_change_pct là thay đổi năm trước trong cùng nguồn. sol_change_mom
 
 ## Quan hệ ánh sáng–GRDP và thuật ngữ
 
-Tên hiển thị của sol là “Quy mô kinh tế đêm theo ánh sáng (SOL)”; sol_density là “Mật độ kinh tế đêm theo ánh sáng”. Đây là các chỉ báo đại diện, không phải giá trị tiền tệ của kinh tế đêm. Thống kê mean_rad, std_rad, min_rad và max_rad gọi là bức xạ, không gọi là quy mô kinh tế.
+Tên hiển thị của sol là “Tổng ánh sáng đêm (SOL)”; sol_density là “Mật độ ánh sáng đêm”. SOL là tổng ánh sáng từ mọi nguồn (nhà ở, đường, công nghiệp, kinh tế đêm); phần kinh tế đêm là l_ne và chỉ số nei_pct ở bảng nei_annual (VIIRS 2014–2025), với nei_pct = 100 × l_ne / tổng ánh sáng theo ô 500 m của bước NEI, không phải chia cho sol. Thống kê mean_rad, std_rad, min_rad và max_rad gọi là bức xạ, không gọi là quy mô kinh tế.
 
 light_gdp_elasticity = sol_change_pct / gdp_change_pct là tỷ số tăng trưởng ánh sáng–GRDP; mẫu số bằng 0 hoặc thiếu thì null. sol_gdp_ratio = sol / GRDP là cường độ ánh sáng trên GRDP. Chọn giá hiện hành thì cả tăng trưởng và tỷ số dùng giá hiện hành; chế độ đối chiếu dùng giá so sánh cho các cột ghép. Không trộn hai cơ sở giá trong một công thức.
 

@@ -1,7 +1,8 @@
 # Prompt: đưa chỉ số kinh tế đêm (NEI) vào dữ liệu chính thức
 
 > Viết 07/12/2026, cập nhật theo quyết định của người dùng cùng ngày. Đây là bản kế
-> hoạch, **chưa thực hiện**. Đọc `CLAUDE.md` và `docs/TINH_TRANG.md` trước (giới hạn
+> hoạch, **đã thực hiện 07/12** (mã + test; chưa chạy trên dữ liệu thật). Chỗ làm khác
+> kế hoạch ghi ở mục cuối "Khác kế hoạch". Đọc `CLAUDE.md` và `docs/TINH_TRANG.md` trước (giới hạn
 > của NEI ghi ở mục "Giới hạn của NEI" trong `TINH_TRANG.md`).
 
 ## Bối cảnh
@@ -195,3 +196,17 @@ Giữ yêu cầu của cô: nhẹ, bản đồ đêm làm chủ đạo.
 2. Kiểm `data_processed\nei_annual.csv` (756 dòng, 11 cột) và `metadata\nei_method.json`.
 3. `python -m backend.data.load_nei --csv data_processed\nei_annual.csv` (trên nhánh `night-app`).
 4. `python -m uvicorn backend.api.main:app --reload --port 8000`, mở bản đồ, chọn NEI.
+
+## Khác kế hoạch (khi thực hiện 07/12)
+
+- `nei_method.json` ghi vào `data_processed/metadata/` (cạnh CSV, cùng nằm ngoài Git).
+- Nguồn gốc lần nạp ghi vào bảng riêng `nei_provenance`, không vào `demo_provenance`:
+  `demo_provenance` gắn với snapshot của màn kinh tế, ghi chung dễ làm lệch kiểm tra snapshot.
+- `/api/indicators` không liệt kê NEI: hàm này cố ý loại mọi trường bảng Night Economy
+  (kể cả `sol`) vì chúng thuộc màn Chỉ số kinh tế đêm. NEI hiện ở màn kinh tế và đọc được
+  qua `/api/panel`, `/api/choropleth`, `/api/nei`.
+- Frontend chưa có bản đồ tô màu theo chỉ số, nên không thêm lựa chọn tô màu NEI.
+- Thêm `/api/nei` (một tỉnh theo năm, hoặc mọi tỉnh một năm có xếp hạng) và
+  `backend/core/chi_so.py: xep_hang`.
+- Đổi thêm tên hiển thị ba trường tháng (`sol_ma3`, `sol_change_mom_pct`,
+  `sol_change_yoy_pct`) cho thống nhất "tổng ánh sáng đêm".

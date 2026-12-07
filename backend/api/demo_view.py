@@ -68,6 +68,10 @@ def economic_view(year_from=2020, year_to=2024, code=None, basis='so_sanh'):
         night = {(r['province_code'], r['year']): dict(r) for r in connection.execute(
             'SELECT * FROM ntl_annual WHERE year BETWEEN ? AND ?',
             (year_from-1, year_to))}
+        # Kinh tế đêm (NEI) chỉ có theo năm VIIRS 2014–2025; bảng chưa nạp thì các ô để trống.
+        nei = ({(r['province_code'], r['year']): dict(r) for r in connection.execute(
+            'SELECT province_code,year,l_res_road,l_ne,nei_pct FROM nei_annual WHERE year BETWEEN ? AND ?',
+            (year_from, year_to))} if has_table(connection, 'nei_annual') else {})
         catalog = {r['province_code']: dict(r) for r in connection.execute('SELECT * FROM province')}
         versions=snapshot_status(connection);provenance=provenance_rows(connection)
         image_info={key:observation_info(connection,*key,0,versions,provenance) for key in night}
@@ -77,6 +81,7 @@ def economic_view(year_from=2020, year_to=2024, code=None, basis='so_sanh'):
         a = data.get((province, year, 'so_sanh'), {})
         b = data.get((province, year, 'hien_hanh'), {})
         light = night.get((province, year), {})
+        nei_row = nei.get((province, year), {})
         sources = [str(r.get('source') or '') for r in (a, b)]
         fake = any('GIA_LAP' in s.upper() for s in sources) or 'GIA_LAP' in str(light.get('source', '')).upper()
         # Hai mô hình dùng cùng tỉnh–năm với GRDP và SOL dương; dữ liệu giả luôn được gắn nhãn.
@@ -110,7 +115,9 @@ def economic_view(year_from=2020, year_to=2024, code=None, basis='so_sanh'):
                       ('Ảnh và kết quả kinh tế không cùng snapshot.' if not consistent else ''),
                      'source_image_path':info.get('source_path'),'source_image_sha256':info.get('source_sha256'),
                      'sol_unit':'DN' if light.get('source')=='DMSP' else 'nW/cm²/sr',
-                     'sol': light.get('sol'), 'paired': paired, 'is_simulated': fake,
+                     'sol': light.get('sol'), 'paired': paired,
+                     'l_res_road': nei_row.get('l_res_road'), 'l_ne': nei_row.get('l_ne'),
+                     'nei_pct': nei_row.get('nei_pct'), 'is_simulated': fake,
                      'sol_per_capita': light['sol']/population
                      if light.get('sol') is not None and population is not None and population > 0 else None,
                      'derived_price_basis': 'hien_hanh' if basis == 'hien_hanh' else 'so_sanh',

@@ -363,6 +363,53 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertIn("Ha Noi", warnings[0])
 
+    # ------------------------------------------------------------ official table
+    def experimental_rows(self):
+        rows = []
+        for code, name in [("01", "Ha Noi"), ("79", "HCM")]:
+            for year in (2014, 2015):
+                rows.append({"province_code": code, "province": name, "year": year, "month": 0,
+                             "period": str(year), "frequency": "annual", "source": "VIIRS",
+                             "area_km2": 3300.0, "ntl_sum": 100.0, "l_ne": 2.0, "l_res_road": 90.0,
+                             "nei": 0.02, "l_ne_unmasked": 3.0, "nei_unmasked": 0.03,
+                             "l_ne_density": 0.1, "population": 1e6, "l_ne_per_1k_pop": 0.002,
+                             "n_cells": 10, "n_poi_cells": 2})
+        return pd.DataFrame(rows)
+
+    def test_official_table_has_exactly_the_eleven_columns(self):
+        table = self.m.official_table(self.experimental_rows(), ["01", "79"], [2014, 2015])
+        self.assertEqual(list(table.columns), self.m.OFFICIAL_COLUMNS)
+        self.assertEqual(len(self.m.OFFICIAL_COLUMNS), 11)
+        self.assertEqual(len(table), 4)
+        np.testing.assert_allclose(table["nei_pct"], 2.0)  # 100 * l_ne / cell NTL sum
+        for hidden in ["ntl_sum", "ntl_cell_sum", "l_ne_unmasked", "nei_unmasked_pct", "l_ne_density",
+                       "population", "l_ne_per_1k_pop", "n_cells", "n_poi_cells", "poi_set", "model",
+                       "obs_status", "note"]:
+            self.assertNotIn(hidden, table)
+
+    def test_official_table_refuses_incomplete_or_inconsistent_input(self):
+        good = self.experimental_rows()
+        cases = {
+            "missing year": good[good["year"] == 2014],
+            "duplicate": pd.concat([good, good.iloc[[0]]]),
+            "empty l_ne": good.assign(l_ne=[np.nan, 2, 2, 2]),
+            "l_ne above NTL": good.assign(l_ne=[200.0, 2, 2, 2], nei=[2.0, .02, .02, .02]),
+            "negative": good.assign(l_res_road=[-1.0, 90, 90, 90]),
+        }
+        for name, frame in cases.items():
+            with self.subTest(case=name), self.assertRaises(ValueError):
+                self.m.official_table(frame, ["01", "79"], [2014, 2015])
+
+    def test_official_flag_refuses_trial_options(self):
+        for argv in (["--official", "--provinces", "01"], ["--official", "--years", "2021"]):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit):
+                self.m.main(argv)
+
+    def test_official_run_refuses_the_old_strict_only_poi_file(self):
+        old = gpd.GeoDataFrame({"amenity": ["bar"]}, geometry=[Point(105, 21)], crs="EPSG:4326")
+        with patch.object(self.m.gpd, "read_file", return_value=old), self.assertRaises(ValueError):
+            self.m.step1_init_grid_and_data(None, official=True)
+
 
 if __name__ == "__main__":
     unittest.main()

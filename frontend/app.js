@@ -256,7 +256,7 @@ async function veThe(muc){
   const request = ++cardRequest;
   const o = $('the-so');
   if(!muc){
-    o.innerHTML = theSo('Quy mô kinh tế đêm theo ánh sáng (SOL)','—','') + theSo('Diện tích được chiếu sáng','—','km²') + theSo('Mật độ kinh tế đêm theo ánh sáng','—','');
+    o.innerHTML = theSo('Tổng ánh sáng đêm (SOL)','—','') + theSo('Diện tích được chiếu sáng','—','km²') + theSo('Mật độ ánh sáng đêm','—','');
     $('nut-tai-anh').disabled = true;
     $('ghi-chu-tai').textContent = '';
     return;
@@ -280,9 +280,9 @@ async function veThe(muc){
   }catch{ /* chưa có chỉ số của mốc này — ba thẻ để gạch ngang, không bịa số */ }
   if(request !== cardRequest) return;
   o.innerHTML =
-      theSo('Quy mô kinh tế đêm theo ánh sáng (SOL)', dinhDang(sol, 0) ?? '—', sol === null || sol === undefined ? '' : donVi)
+      theSo('Tổng ánh sáng đêm (SOL)', dinhDang(sol, 0) ?? '—', sol === null || sol === undefined ? '' : donVi)
     + theSo('Diện tích được chiếu sáng', dinhDang(dienTich, 0) ?? '—', 'km²')
-    + theSo('Mật độ kinh tế đêm theo ánh sáng', dinhDang(matDo, 2) ?? '—',
+    + theSo('Mật độ ánh sáng đêm', dinhDang(matDo, 2) ?? '—',
             matDo === null || matDo === undefined ? '' : 'trên km²');
 }
 

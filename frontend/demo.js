@@ -187,9 +187,9 @@ async function refreshDemo(){
     // Có thể có ảnh tỉnh đã đăng ký trước khi ghép COG toàn quốc.
     ++cardRequest;
     const field = name => data.fields.find(f => f.field === name)?.value;
-    $('the-so').innerHTML = theSo('Quy mô kinh tế đêm theo ánh sáng (SOL)', dinhDang(field('sol'),0) ?? '—', data.unit)
+    $('the-so').innerHTML = theSo('Tổng ánh sáng đêm (SOL)', dinhDang(field('sol'),0) ?? '—', data.unit)
       + theSo('Diện tích được chiếu sáng', dinhDang(field('lit_area_km2'),2) ?? '—', 'km²')
-      + theSo('Mật độ kinh tế đêm theo ánh sáng', dinhDang(field('sol_density'),2) ?? '—', data.unit + '/km²');
+      + theSo('Mật độ ánh sáng đêm', dinhDang(field('sol_density'),2) ?? '—', data.unit + '/km²');
     if(!cacMoc.length && data.processed_asset){
       $('chon-nam').innerHTML = `<option>${contextPeriod()} · ảnh tỉnh</option>`;
     }

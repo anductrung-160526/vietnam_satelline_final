@@ -1,4 +1,4 @@
-# Tình trạng dự án — cập nhật 06/12/2026
+# Tình trạng dự án — cập nhật 07/12/2026
 
 Tệp này cố ý NGẮN. Nó để một phiên làm việc mới đọc trong vài giây rồi bắt tay ngay,
 không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
@@ -10,10 +10,35 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
   ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
-- 227 test pass (07/12, gồm 27 test NEI).
+- 240 test pass (07/12, gồm 40 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
-## Vừa xong (06/12): mã thực nghiệm tách ánh sáng kinh tế đêm (NEI)
+## Vừa xong (07/12): đưa NEI vào dữ liệu chính thức — mã xong, CHƯA chạy trên dữ liệu thật
+
+Theo `docs/PROMPT_DUA_NEI_CHINH_THUC.md`. Mã nằm ở nhánh `claude/exciting-hypatia-rer7m8`
+(tách từ `night-app`, gộp vào `night-app` là fast-forward).
+- `research/nei/02_extract_L_NE.py --official`: cố định strict + OLS, đủ 63 tỉnh × 2014–2025,
+  từ chối chạy thử và tệp POI cũ; ghi `data_processed/nei_annual.csv` (11 cột) +
+  `data_processed/metadata/nei_method.json` (tham số, chẩn đoán, hash đầu vào, tổng theo ô cả nước).
+- SQLite: bảng `nei_annual` + `nei_provenance`, `SCHEMA_VERSION` 10 → 11 (thêm bảng, giữ dữ liệu).
+  Nạp: `python -m backend.data.load_nei --csv data_processed\nei_annual.csv` (sao lưu trước,
+  kiểm 756 dòng, từ chối cột thừa; KHÔNG chạy `build_indices`).
+- App: màn **Chỉ số kinh tế đêm** có thêm 3 cột `l_res_road`, `l_ne`, `nei_pct` (theo năm; bảng
+  tháng để trống); `/api/nei`, `/api/panel`, `/api/choropleth` đọc được NEI; Export có
+  `chi_so_kinh_te_dem_nei.csv`. `/api/indicators` (màn Chỉ số đêm) KHÔNG liệt kê NEI — cùng
+  quy tắc với `sol`: trường bảng Night Economy thuộc màn kinh tế. Frontend không có bản đồ tô
+  màu theo chỉ số nên chưa có lựa chọn tô màu NEI (API đã sẵn).
+- Đổi lời mô tả `sol`, `sol_density`, `sol_change_pct`, `light_gdp_elasticity` (và tên ba
+  trường tháng) từ "quy mô kinh tế đêm" sang "tổng ánh sáng đêm" ở dictionary, CATALOG,
+  CODEBOOK/CLAUDE.md, giao diện, Word phần C. Số liệu không đổi.
+
+Còn treo — bạn chạy trên máy Windows:
+1. `python research\nei\02_extract_L_NE.py --manifest E:\SatelliteData\_demo_preparation\20261207_020858_156411\manifest_candidates.csv --official`
+2. Kiểm `data_processed\nei_annual.csv` (756 dòng, 11 cột).
+3. `python -m backend.data.load_nei --csv data_processed\nei_annual.csv`
+4. Mở app, tab Chỉ số kinh tế đêm, chọn khoảng năm từ 2014.
+
+## Trước đó (06/12): mã thực nghiệm tách ánh sáng kinh tế đêm (NEI)
 
 `research/nei/01_fetch_data_config.py` và `research/nei/02_extract_L_NE.py`, test ở
 `tests/test_nei_fetch.py`, `tests/test_nei_extract.py`. Sửa theo `docs/PROMPT_SUA_NEI.md`.
@@ -79,7 +104,7 @@ không sửa chỉ số COVID; không truy nguyên tổng độ sáng cả nư�
   Tính theo tổng: ô có quán giảm 9%, ô nhà ở giảm 27%. Tương quan với L_NE ≈ 0.
 - **Che thanh long** (60, 80, 82) là mở rộng định nghĩa NEI, đã báo cô.
 
-Còn treo: chưa đưa vào app. Mã đọc thẳng **ảnh VIIRS cắt theo tỉnh** qua
+Đưa vào app: xem mục "Vừa xong (07/12)" ở đầu tệp. Mã đọc thẳng **ảnh VIIRS cắt theo tỉnh** qua
 `manifest_candidates.csv` của `prepare_demo` (pixel giáp ranh chỉ lấy từ ảnh của tỉnh sở hữu ô).
 Quét `prepare_demo` phải gồm **2019** (mốc nền COVID) và 2014–2025. Thiếu WorldPop (một ảnh mật độ
 người/km² vào `data/worldpop/`) và OSM PBF. Chạy: `python research/nei/01_fetch_data_config.py`, rồi

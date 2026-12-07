@@ -798,6 +798,94 @@ def step4_validate_and_export(g2, did, covid_months=None, areas=None):
     return final, did
 
 
+# ---------------------------------------------------------------- official table
+
+OFFICIAL_POI_SET = "strict"   # user decision 07/12/2026
+OFFICIAL_MODEL = "ols"
+OFFICIAL_CSV = ROOT / "data_processed" / "nei_annual.csv"
+OFFICIAL_METADATA = ROOT / "data_processed" / "metadata" / "nei_method.json"
+# Exactly these columns reach the app (docs/PROMPT_DUA_NEI_CHINH_THUC.md, phần 2).
+# The denominator (sum of 500 m cell NTL) is NOT one of them: the app shows sol only.
+OFFICIAL_COLUMNS = ["province_code", "province_name", "year", "month", "period", "frequency",
+                    "source", "area_km2", "l_res_road", "l_ne", "nei_pct"]
+
+
+def official_table(final, expected_provinces, years):
+    """Experimental province-year table -> the 11-column official nei_annual table.
+
+    Refuses (ValueError) instead of writing a partial or inconsistent table.
+    """
+    final = final.copy()
+    final["province_code"] = final["province_code"].astype(str).str.zfill(2)
+    problems = []
+    expected = {(code, year) for code in expected_provinces for year in years}
+    present = set(zip(final["province_code"], final["year"].astype(int)))
+    if final.duplicated(["province_code", "year"]).any():
+        problems.append("duplicate province_code + year")
+    if present != expected:
+        missing, extra = sorted(expected - present), sorted(present - expected)
+        problems.append(f"rows missing {missing[:5]}{'…' if len(missing) > 5 else ''}, unexpected {extra[:5]}")
+    for column in ("l_ne", "l_res_road", "ntl_sum", "nei"):
+        if final[column].isna().any():
+            problems.append(f"{column} is empty in {int(final[column].isna().sum())} rows")
+    if (final["l_ne"] < 0).any() or (final["l_res_road"] < 0).any():
+        problems.append("negative l_ne or l_res_road")
+    if (final["l_ne"] > final["ntl_sum"] * (1 + 1e-9)).any():
+        problems.append("l_ne larger than the cell NTL sum")
+    out = final.rename(columns={"province": "province_name"})
+    out["nei_pct"] = 100 * out["nei"]
+    if not out["nei_pct"].between(0, 100).all():
+        problems.append("nei_pct outside 0–100")
+    if problems:
+        raise ValueError("Official NEI table refused: " + "; ".join(problems))
+    out["month"] = 0
+    return out[OFFICIAL_COLUMNS].sort_values(["province_code", "year"]).reset_index(drop=True)
+
+
+def _sha256(path):
+    import hashlib
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def write_official(g2, areas, expected_provinces, csv_path=OFFICIAL_CSV, metadata_path=OFFICIAL_METADATA):
+    final = aggregate_province_yearly(g2, NEI_YEARS, "ntl_viirs", "VIIRS", areas)
+    table = official_table(final, expected_provinces, NEI_YEARS)
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    metadata_path.parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(csv_path, index=False, encoding="utf-8-sig")
+    worldpop = raster_files(WORLDPOP_DIR)
+    inputs = {"night_pois": ROOT / _config.NIGHT_POIS_PATH, "baseline_pois": ROOT / _config.BASELINE_POIS_PATH,
+              "worldpop": worldpop[0] if worldpop else None}
+    national = final.groupby("year")[["ntl_sum", "l_ne"]].sum()
+    metadata = {
+        "table": "nei_annual", "rows": len(table), "columns": OFFICIAL_COLUMNS,
+        "created": pd.Timestamp.now().isoformat(timespec="seconds"),
+        "years": NEI_YEARS, "poi_set": OFFICIAL_POI_SET, "model": OFFICIAL_MODEL,
+        "definition": "NEI = L_NE / NTL; nei_pct = 100 * l_ne / (sum of 500 m cell NTL), NOT / sol",
+        "annual_value": "median of monthly VIIRS cell means", "background_threshold": BACKGROUND,
+        "cloud_filter": f"pixels with cf_cvg < {MIN_CLOUD_FREE_OBS} dropped",
+        "pure_residential": (f"pop_density >= {PURE_MIN_POP}/km², no night POI of any kind (set all), not masked; "
+                             f"training cells with OOF residual > Q3 + {TRIM_IQR_K:g}*IQR trimmed, model refitted"),
+        "l_res_road": "OLS of cell NTL on " + ", ".join(FEATURES),
+        "l_ne_rule": f"residual > out-of-fold q{RESIDUAL_QUANTILE:g}, only in unmasked cells with a strict night POI; else 0",
+        "masks": {name: tags for name, tags in _config.NON_NE_SOURCES.items()},
+        "lit_agriculture_provinces": sorted(_config.LIT_AGRICULTURE_PROVINCES),
+        "population": "WorldPop 2020 density, model covariate only",
+        "national_cell_ntl_sum": national["ntl_sum"].round(3).to_dict(),
+        "national_l_ne": national["l_ne"].round(3).to_dict(),
+        "residual_diagnostics": g2.attrs.get("residual_diagnostics", []),
+        "inputs_sha256": {name: _sha256(path) for name, path in inputs.items() if path and Path(path).is_file()},
+        "csv_sha256": _sha256(csv_path),
+    }
+    metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False, default=float), encoding="utf-8")
+    print(f"Official table: {csv_path} ({len(table)} rows)\nMethod: {metadata_path}")
+    return table
+
+
 def select_night_pois(night, poi_set):
     """Night POIs used to decide where L_NE may exist: all (default), strict, 0130."""
     if poi_set not in _config.POI_SETS:
@@ -815,8 +903,11 @@ def select_night_pois(night, poi_set):
     return night
 
 
-def step1_init_grid_and_data(provinces=None):
+def step1_init_grid_and_data(provinces=None, official=False):
     saved = gpd.read_file(ROOT / _config.NIGHT_POIS_PATH)
+    if official and "strict" not in saved:
+        raise ValueError("--official needs the night POI file with a 'strict' column: delete "
+                         "data_processed/experimental_nei/osm_*_pois_vn.gpkg and rerun 01_fetch_data_config.py")
     night = select_night_pois(saved, POI_SET).to_crs(CRS)
     print(f"Night POIs (set '{POI_SET}'): {len(night):,}")
     if "strict" in saved:
@@ -861,7 +952,14 @@ def main(argv=None):
     parser.add_argument("--poi-set", choices=_config.POI_SETS, default="all",
                         help="night POIs that allow L_NE in a cell: all (default), strict (open past 22:00 "
                              "or bar/pub/nightclub), 0130 (open at the VIIRS overpass)")
+    parser.add_argument("--official", action="store_true",
+                        help="write the official data_processed/nei_annual.csv: strict POIs, OLS, "
+                             "all 63 provinces and 2014–2025; refuses trial options")
     args = parser.parse_args(argv)
+    if args.official:
+        if args.provinces or args.years:
+            parser.error("--official refuses --provinces/--years: the official table covers 63 provinces, 2014–2025")
+        args.poi_set, args.model = OFFICIAL_POI_SET, OFFICIAL_MODEL
     POI_SET = args.poi_set
     OUTPUT_DIR = OUTPUT_DIR / f"poi_{POI_SET}"
     print(f"Outputs: {OUTPUT_DIR}")
@@ -874,6 +972,12 @@ def main(argv=None):
         print(f"VIIRS images: {len(VIIRS_SOURCE.rows)} province images from {args.manifest}")
     else:
         print(f"VIIRS images: national rasters in {VIIRS_DIR}")
+    if args.official:
+        print(f"OFFICIAL RUN: poi_set={OFFICIAL_POI_SET}, model={OFFICIAL_MODEL}, years {NEI_YEARS[0]}–{NEI_YEARS[-1]}")
+        grid, boundaries = step1_init_grid_and_data(None, official=True)
+        grid = step2_spatial_residual_model(grid, args.model)
+        write_official(grid, province_areas(boundaries), sorted(boundaries["province_code"]))
+        return
     print("EXPERIMENTAL ONLY: VIIRS 2014–2025, not official app data, no validated causal DiD")
     grid, boundaries = step1_init_grid_and_data(args.provinces)
     grid = step2_spatial_residual_model(grid, args.model)

@@ -131,6 +131,15 @@ def ham_thoi_gian(ten,moc,gia_tri):
     return round(100*((so[-1]/so[0])**(1/khoang)-1),4)
 
 
+def xep_hang(dong, cot):
+    """Xếp dòng theo cột giảm dần, gắn hạng 1..n; dòng thiếu giá trị đứng cuối, không có hạng."""
+    co = sorted((d for d in dong if d.get(cot) is not None), key=lambda d: d[cot], reverse=True)
+    for i, d in enumerate(co, 1):
+        d['hang'] = i
+    thieu = [dict(d, hang=None) for d in dong if d.get(cot) is None]
+    return co + thieu
+
+
 CODEBOOK=[
  # --- Định danh và thời gian ---
  ('province_code','Mã tỉnh, thành phố theo Cục Thống kê (63 tỉnh trước sáp nhập)','String',''),
@@ -142,9 +151,9 @@ CODEBOOK=[
  ('source','DMSP, VIIRS, Landsat hoặc Sentinel-2','String',''),
  ('area_km2','Diện tích tự nhiên của tỉnh (polygon GADM 4.1, EPSG:6933)','Numeric','km²'),
  # --- Ba chỉ số kế hoạch quản lý dữ liệu bắt buộc ---
- ('sol','Quy mô kinh tế đêm: tổng giá trị pixel hợp lệ SAU khi trừ nền','Numeric','DN (DMSP) / nW/cm²/sr (VIIRS)'),
- ('sol_density','Mật độ kinh tế đêm: sol / area_km2','Numeric','đơn vị bức xạ/km²'),
- ('sol_change_pct','Thay đổi so với NĂM trước, chỉ khi cùng nguồn ảnh. Chỉ có ở dòng '
+ ('sol','Tổng ánh sáng đêm (mọi nguồn): tổng giá trị pixel hợp lệ SAU khi trừ nền. Phần kinh tế đêm là l_ne (nei_annual)','Numeric','DN (DMSP) / nW/cm²/sr (VIIRS)'),
+ ('sol_density','Mật độ ánh sáng đêm: sol / area_km2','Numeric','đơn vị bức xạ/km²'),
+ ('sol_change_pct','Thay đổi tổng ánh sáng đêm so với NĂM trước, chỉ khi cùng nguồn ảnh. Chỉ có ở dòng '
   'theo năm, nên trống ở toàn bộ nửa VIIRS theo tháng của ntl_panel','Numeric','%'),
  # --- Biến động theo tháng (chỉ nửa VIIRS) ---
  ('sol_change_yoy_pct','Thay đổi so với CÙNG THÁNG năm trước. Chỉ có ở dòng theo tháng. '
@@ -187,6 +196,10 @@ CODEBOOK=[
  ('sol_density_cal','sol_cal / area_km2','Numeric','nW/cm²/sr trên km²'),
  ('sol_change_cal_pct','Thay đổi trên chuỗi đã hiệu chỉnh; CÓ giá trị tại mốc 2013→2014','Numeric','%'),
  ('calibration','Tên phương pháp hiệu chỉnh, hoặc PENDING','String',''),
+ # --- Kinh tế đêm (NEI), bảng nei_annual: VIIRS 2014–2025, theo năm ---
+ ('l_res_road','Ánh sáng nhà ở + đường do mô hình OLS dự đoán (L_res + L_road)','Numeric','nW/cm²/sr'),
+ ('l_ne','Ánh sáng kinh tế đêm (L_NE): phần dư vượt ngưỡng q95 ở ô có điểm dịch vụ đêm strict, không bị che','Numeric','nW/cm²/sr'),
+ ('nei_pct','Chỉ số kinh tế đêm: 100 × l_ne / tổng ánh sáng theo ô 500 m của bước NEI (KHÔNG phải sol; mẫu số không lưu)','Numeric','%'),
  # --- Bảng năm chồng lấn ntl_overlap_2013 ---
  ('sol_dmsp','sol của ảnh DMSP 2013, dùng để khớp mô hình hiệu chỉnh','Numeric','DN'),
  ('sol_viirs','sol của ảnh VIIRS 2013, cùng ngưỡng nền với cột sol','Numeric','nW/cm²/sr'),

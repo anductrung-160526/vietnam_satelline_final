@@ -22,6 +22,11 @@ Ngày trích xuất: {thoi_diem}
 Nội dung:
   chi_so_dem.csv       chỉ số ánh sáng ban đêm theo năm
   chi_so_kinh_te.csv   dân số, GDP (nguồn: giảng viên cung cấp)
+  chi_so_kinh_te_dem_nei.csv  chỉ số kinh tế đêm theo năm, VIIRS 2014-2025:
+                       l_res_road ánh sáng nhà ở + đường (mô hình OLS),
+                       l_ne ánh sáng kinh tế đêm, nei_pct = 100 x l_ne / tổng ánh
+                       sáng theo ô 500 m (không phải sol). Nguồn: VIIRS DNB, điểm
+                       dịch vụ đêm OpenStreetMap, mật độ dân số WorldPop 2020.
   anh_dem/             ảnh ánh sáng ban đêm (GeoTIFF) của các năm đã chọn
 
 Nguồn ảnh:
@@ -63,6 +68,10 @@ def build(code, year_from, year_to, include_images=True, timestamp=''):
         archive.writestr('chi_so_kinh_te.csv', _csv_bytes(
             data['economy'], store.ECONOMY_FIELDS,
             'Chưa có dữ liệu kinh tế (dân số, GDP) — chờ giảng viên cung cấp.'))
+        archive.writestr('chi_so_kinh_te_dem_nei.csv', _csv_bytes(
+            store.nei(code, max(year_from, 2014), year_to) if year_to >= 2014 else [],
+            store.NEI_FIELDS,
+            'Chưa có chỉ số kinh tế đêm (NEI) cho tỉnh/giai đoạn này; NEI chỉ có 2014–2025.'))
         if include_images:
             added = 0
             for entry in store.cog_years('NTL'):

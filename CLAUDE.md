@@ -12,6 +12,9 @@
 > tuân theo. Module tính lại chỉ nhận ảnh tỉnh đã lọc, không thực hiện tải ảnh
 > hoặc thay thế toàn bộ pipeline.
 >
+> NEI (chỉ số kinh tế đêm) đã vào dữ liệu chính thức từ 07/12/2026: bảng `nei_annual`,
+> xem mục NEI trong "Quyết định đã chốt".
+>
 > Phạm vi dự án đã thu lại **chỉ còn kinh tế đêm** (16/11/2026). Các mục về ảnh ngày
 > (Landsat, Sentinel-2), lớp phủ và chỉ số ngày bên dưới **chưa sửa theo phạm vi mới**
 > — giữ nguyên để không tự ý đổi thứ đã chốt với cô. Cần quyết: bỏ hẳn, hay giữ phần
@@ -60,6 +63,23 @@
 - DMSP: năm có nhiều vệ tinh thì dùng vệ tinh mới nhất.
 - Cột lớp phủ (`dt_nong_nghiep`, `dt_do_thi`, `dt_rung`, `dt_mat_nuoc`, `dt_dat_khac`,
   `ty_le_nong_nghiep`, `dt_nn_chuyen_doi`) để trống cho đến khi có bộ điểm mẫu.
+- **Chỉ số kinh tế đêm (NEI) là dữ liệu chính thức** (chốt 07/12/2026), bảng `nei_annual`.
+  Định nghĩa: NTL = L_res + L_road + L_ind + L_NE + ε; `nei_pct` = 100 × L_NE / NTL.
+  - Chỉ VIIRS 2014–2025, theo năm (trung vị ảnh tháng theo ô 500 m), không DMSP, không hiệu chỉnh.
+  - L_res + L_road: OLS theo mật độ dân (WorldPop 2020), mật độ đường, diện tích nhà ở; học trên
+    ô nhà ở thuần (không có bất kỳ điểm dịch vụ đêm nào của bộ `all`, không bị che), bỏ ô
+    sáng bất thường (phần dư out-of-fold > Q3 + 3·IQR) rồi khớp lại.
+  - L_NE: phần dư > phân vị 95 out-of-fold, chỉ ở ô có điểm **strict** (OSM) và không bị che.
+    Che: công nghiệp, cảng, sân bay, và **thanh long thắp đèn ở 60, 80, 82** (mở rộng định
+    nghĩa, đã báo cô).
+  - Mẫu số của `nei_pct` là tổng ánh sáng theo ô của bước NEI, **không phải `sol`**, và không
+    lưu/không hiển thị; app chỉ hiển thị `sol` cho tổng ánh sáng. Không chia `l_ne` cho `sol`.
+  - Chỉ ba trường lên app: `l_res_road`, `l_ne`, `nei_pct`. Không hiển thị: dân số, số ô,
+    bộ POI, mô hình, cờ, bản không che, mật độ L_NE, tổng ánh sáng theo ô. Không đưa COVID.
+  - Không gắn cảnh báo NEI trên app/API/Export; giới hạn ghi ở `docs/TINH_TRANG.md`.
+  - Tính: `python research/nei/02_extract_L_NE.py --manifest <...> --official` →
+    `data_processed/nei_annual.csv` + `data_processed/metadata/nei_method.json`.
+    Nạp: `python -m backend.data.load_nei --csv data_processed/nei_annual.csv` (không `build_indices`).
 
 ## Bảng mô tả trường dữ liệu (một bảng duy nhất cho mọi bảng số liệu)
 
@@ -78,9 +98,9 @@ Bảng này sinh ra từ `backend/core/chi_so.py: CODEBOOK` — sửa ở đó r
 | `frequency` | annual hoặc monthly — tần suất của chính dòng đó | String | — |
 | `source` | DMSP, VIIRS, Landsat hoặc Sentinel-2 | String | — |
 | `area_km2` | Diện tích tự nhiên của tỉnh (polygon GADM 4.1, EPSG:6933) | Numeric | km² |
-| `sol` | Quy mô kinh tế đêm: tổng giá trị pixel hợp lệ SAU khi trừ nền | Numeric | DN (DMSP) / nW/cm²/sr (VIIRS) |
-| `sol_density` | Mật độ kinh tế đêm: sol / area_km2 | Numeric | đơn vị bức xạ/km² |
-| `sol_change_pct` | Thay đổi so với NĂM trước, chỉ khi cùng nguồn ảnh. Chỉ có ở dòng theo năm, nên trống ở toàn bộ nửa VIIRS theo tháng của ntl_panel | Numeric | % |
+| `sol` | Tổng ánh sáng đêm (mọi nguồn): tổng giá trị pixel hợp lệ SAU khi trừ nền. Phần kinh tế đêm là l_ne (nei_annual) | Numeric | DN (DMSP) / nW/cm²/sr (VIIRS) |
+| `sol_density` | Mật độ ánh sáng đêm: sol / area_km2 | Numeric | đơn vị bức xạ/km² |
+| `sol_change_pct` | Thay đổi tổng ánh sáng đêm so với NĂM trước, chỉ khi cùng nguồn ảnh. Chỉ có ở dòng theo năm, nên trống ở toàn bộ nửa VIIRS theo tháng của ntl_panel | Numeric | % |
 | `sol_change_yoy_pct` | Thay đổi so với CÙNG THÁNG năm trước. Chỉ có ở dòng theo tháng. Dòng 2014 lấy mốc so sánh từ VIIRS 2013 — cùng cảm biến nên hợp lệ, nhưng các tháng 2013 nằm ở ntl_monthly chứ không ở ntl_panel | Numeric | % |
 | `sol_change_mom_pct` | Thay đổi so với THÁNG LIỀN TRƯỚC; trống nếu tháng trước thiếu. Chỉ có ở dòng theo tháng; tháng 01/2014 so với 12/2013 | Numeric | % |
 | `sol_ma3` | Trung bình trượt 3 tháng của sol, làm mượt dao động mùa. Chỉ có ở dòng theo tháng; cửa sổ của đầu 2014 với tới các tháng 2013 | Numeric | nW/cm²/sr |
@@ -107,6 +127,9 @@ Bảng này sinh ra từ `backend/core/chi_so.py: CODEBOOK` — sửa ở đó r
 | `sol_density_cal` | sol_cal / area_km2 | Numeric | nW/cm²/sr trên km² |
 | `sol_change_cal_pct` | Thay đổi trên chuỗi đã hiệu chỉnh; CÓ giá trị tại mốc 2013→2014 | Numeric | % |
 | `calibration` | Tên phương pháp hiệu chỉnh, hoặc PENDING | String | — |
+| `l_res_road` | Ánh sáng nhà ở + đường do mô hình OLS dự đoán (L_res + L_road) | Numeric | nW/cm²/sr |
+| `l_ne` | Ánh sáng kinh tế đêm (L_NE): phần dư vượt ngưỡng q95 ở ô có điểm dịch vụ đêm strict, không bị che | Numeric | nW/cm²/sr |
+| `nei_pct` | Chỉ số kinh tế đêm: 100 × l_ne / tổng ánh sáng theo ô 500 m của bước NEI (KHÔNG phải sol; mẫu số không lưu) | Numeric | % |
 | `sol_dmsp` | sol của ảnh DMSP 2013, dùng để khớp mô hình hiệu chỉnh | Numeric | DN |
 | `sol_viirs` | sol của ảnh VIIRS 2013, cùng ngưỡng nền với cột sol | Numeric | nW/cm²/sr |
 | `reflectance_type` | SR (phản xạ bề mặt) hoặc TOA (Sentinel-2 2015–2018) | String | — |
@@ -125,6 +148,7 @@ Bảng nào có cột nào:
 | `ntl_annual` | Chuỗi theo năm 2004–2025 (VIIRS năm = trung vị các tháng) | `sol_change_pct`, nhóm `_cal` |
 | `ntl_monthly` | Mọi tháng VIIRS có ảnh, kể cả 2013 | `sol_change_mom_pct`, `sol_change_yoy_pct`, `sol_ma3`; **không bao giờ có cờ `B`** vì toàn VIIRS |
 | `ntl_overlap_2013` | Cặp DMSP–VIIRS năm 2013 để khớp mô hình hiệu chỉnh | `sol_dmsp`, `sol_viirs` |
+| `nei_annual` | Chỉ số kinh tế đêm theo năm, VIIRS 2014–2025 (tính offline, `research/nei/02_extract_L_NE.py --official`) | `l_res_road`, `l_ne`, `nei_pct` |
 | `day_indices_monthly` | Chỉ số ảnh ngày theo tháng | `reflectance_type`, `<KÊNH>_mean/_std` |
 
 ## Mười tài khoản và project Earth Engine
