@@ -73,7 +73,7 @@ không sửa chỉ số COVID; không truy nguyên tổng độ sáng cả nư�
 - **`ntl_sum` của NEI khác `sol`** của app (ô 500 m, trung vị theo ô, bỏ pixel cf_cvg<2,
   bỏ ô biển); không chia `l_ne` cho `sol`.
 - **Tỷ lệ NEI không ổn định ở tỉnh tối**: vài ô sáng đã đẩy tỷ lệ lên (Cao Bằng, Quảng Bình
-  lọt top 10 năm 2021); xếp hạng nên xem kèm `l_ne_density`.
+  lọt top 10 năm 2021); `l_ne_density` cho xếp hạng ổn hơn nhưng không đưa lên app (quyết định 07/12), chỉ có ở tệp thực nghiệm.
 - **COVID không dùng được**: `mean_decline_pct` là trung bình % từng ô, bị ô mốc nền gần 0
   làm méo (toàn quốc báo đối chứng "sáng lên 54%" trong khi trung bình giảm 3,53 → 2,58).
   Tính theo tổng: ô có quán giảm 9%, ô nhà ở giảm 27%. Tương quan với L_NE ≈ 0.

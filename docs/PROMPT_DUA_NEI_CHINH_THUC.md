@@ -28,7 +28,7 @@ hợp đồng hiện có (app chỉ đọc; không tính chỉ số trong API; k
 | 5 | COVID | **Không** đưa vào app. **Không** sửa chỉ số COVID (sửa C) |
 | 6 | Che thanh long (60, 80, 82) | Đã báo cô |
 | 7 | Tổng độ sáng cả nước nhảy ±25%/năm | **Không** truy nguyên; chỉ ghi giới hạn ở `TINH_TRANG.md` |
-| 8 | Trường không tính/không hiển thị trên app | `l_ne_per_1k_pop`, `population`, `population_source`, `n_cells`, `n_poi_cells`, `n_masked_cells`, `n_edge_cells`, `n_extrapolated_cells`, `cell_months_used`, `poi_set`, `model`, `obs_status`, `note` |
+| 8 | Trường không tính/không hiển thị trên app | `l_ne_per_1k_pop`, `population`, `population_source`, `n_cells`, `n_poi_cells`, `n_masked_cells`, `n_edge_cells`, `n_extrapolated_cells`, `cell_months_used`, `poi_set`, `model`, `obs_status`, `note`, `l_ne_unmasked`, `nei_unmasked_pct`, `l_ne_density` |
 
 Giới hạn (POI tĩnh, ước lượng thấp, ngưỡng chung cả nước, tổng cả nước nhảy, COVID
 méo...) **chỉ ghi ở `docs/TINH_TRANG.md`**, không đưa lên app, API hay Export.
@@ -67,16 +67,13 @@ Anh. **Chỉ các cột sau** (đổi tên so với tệp thực nghiệm để 
 | `ntl_cell_sum` | `ntl_sum` | **đổi tên**: KHÔNG bằng `sol` (ô 500 m, trung vị theo ô, bỏ pixel cf_cvg<2, bỏ ô biển) |
 | `l_res_road` | giữ | ánh sáng nhà ở + đường do mô hình dự đoán |
 | `l_ne` | giữ | ánh sáng kinh tế đêm |
-| `l_ne_unmasked` | giữ | như `l_ne` khi không che; đo tác động bước che |
 | `nei_pct` | `nei` × 100 | **đổi sang %** theo quy ước `*_pct` của dictionary |
-| `nei_unmasked_pct` | `nei_unmasked` × 100 | |
-| `l_ne_density` | giữ | l_ne / area_km2 |
 
 **Không có trong bảng chính thức**: mọi trường ở quyết định 8, cùng `l_ne_legacy`,
 `nei_legacy`, mọi cột COVID, `nei_change_pct`.
 
 Kiểm khi ghi (test hoá): 63 × 12 = 756 dòng; không trùng khoá; `0 ≤ nei_pct ≤ 100`;
-`l_ne ≤ l_ne_unmasked`; `l_res_road ≥ 0`; không có cột nào ngoài danh sách trên.
+`0 ≤ l_ne ≤ ntl_cell_sum`; `l_res_road ≥ 0`; không có cột nào ngoài danh sách trên.
 
 ---
 
@@ -88,11 +85,10 @@ Các nơi phải sửa **cùng lúc** (test đối chiếu chúng với nhau):
    `Kinh tế đêm (NEI)`, `note` = `Processed`, tên trường chữ thường, có cột formula,
    unit, frequency = `Năm`, storage = `nei_annual.csv; SQLite nei_annual; API`. Giữ quy
    tắc của `scripts/build_demo_dictionary_doc.py` (dòng Raw đứng trước, không trùng tên).
-   Trường: `ntl_cell_sum`, `l_res_road`, `l_ne`, `l_ne_unmasked`, `nei_pct`,
-   `nei_unmasked_pct`, `l_ne_density`. Mô tả chỉ nêu định nghĩa và công thức, không
+   Trường: `ntl_cell_sum`, `l_res_road`, `l_ne`, `nei_pct`. Mô tả chỉ nêu định nghĩa và công thức, không
    kèm phần giới hạn.
 2. `backend/core/indicator_catalog.py: CATALOG`: thêm cùng các trường, cùng định nghĩa.
-3. `backend/core/public_fields.py: PUBLIC_FIELDS`: thêm 7 trường trên.
+3. `backend/core/public_fields.py: PUBLIC_FIELDS`: thêm 4 trường trên.
 4. `backend/core/chi_so.py: CODEBOOK`: thêm cột `nei_annual`; chạy lại để sinh bảng mô
    tả trường trong `CLAUDE.md`; thêm dòng `nei_annual` vào bảng "Bảng nào có cột nào".
 5. `backend/data/field_contract.py`, `scripts/doi_chieu_tu_dien.py`: thêm `nei_annual`
@@ -132,7 +128,7 @@ của sol là `l_ne` ở bảng `nei_annual`; không chia `l_ne` cho `sol`".
 ## Phần 5 — Công thức trong `backend/core`
 
 API không tính NEI. Chỉ thêm vào `backend/core/chi_so.py` hàm thuần (không geopandas)
-nếu màn hình cần, ví dụ xếp hạng tỉnh theo `nei_pct` hoặc `l_ne_density` trong một năm.
+nếu màn hình cần, ví dụ xếp hạng tỉnh theo `nei_pct` trong một năm.
 Không thêm hàm nào cho các trường ở quyết định 8.
 
 ---
@@ -141,11 +137,11 @@ Không thêm hàm nào cho các trường ở quyết định 8.
 
 - `store.py`: hàm `nei(code, year_from=2014, year_to=2025)` và `nei_nam(year)` đọc
   `nei_annual`; bảng rỗng thì trả mảng rỗng, không lỗi (như `kinh_te_dem`).
-- `/api/indicators`: liệt kê `nei_pct`, `l_ne`, `l_ne_density` (và các trường còn lại
+- `/api/indicators`: liệt kê `nei_pct`, `l_ne` (và các trường còn lại
   của phần 2 nếu màn hình danh mục cần).
 - `/api/panel`, `/api/panel.csv`: chọn được các chỉ số NEI, chuỗi 2014–2025; năm < 2014
   không có dòng.
-- `/api/choropleth`: tô màu theo `nei_pct` hoặc `l_ne_density`.
+- `/api/choropleth`: tô màu theo `nei_pct`.
 - `/api/demo/economy`: thêm cột `l_ne`, `nei_pct`; **không** đổi hồi quy β hiện có
   (vẫn trên `sol`).
 - `/api/export.zip`: thêm `chi_so_kinh_te_dem_nei.csv` cho tỉnh đã chọn (chỉ cột phần 2);
@@ -157,9 +153,8 @@ Không thêm hàm nào cho các trường ở quyết định 8.
 ## Phần 7 — Giao diện (`frontend/`)
 
 Giữ yêu cầu của cô: nhẹ, bản đồ đêm làm chủ đạo.
-- Thêm "Chỉ số kinh tế đêm (NEI, %)" và "Mật độ ánh sáng kinh tế đêm" vào danh mục chỉ
-  số và lựa chọn tô màu bản đồ (dùng `/api/indicators`, không mã cứng).
-- Bảng tỉnh và biểu đồ theo năm hiển thị `nei_pct`, `l_ne_density`.
+- Thêm "Chỉ số kinh tế đêm (NEI, %)" vào danh mục chỉ số và lựa chọn tô màu bản đồ (dùng `/api/indicators`, không mã cứng).
+- Bảng tỉnh và biểu đồ theo năm hiển thị `nei_pct` (và `l_ne` nếu cần số tuyệt đối).
 - Không hiển thị cảnh báo hay chú thích giới hạn về NEI.
 
 ---
@@ -197,6 +192,6 @@ Giữ yêu cầu của cô: nhẹ, bản đồ đêm làm chủ đạo.
 ## Thứ tự chạy cho người dùng (sau khi xong mã)
 
 1. `python research\nei\02_extract_L_NE.py --manifest <...>\manifest_candidates.csv --official`
-2. Kiểm `data_processed\nei_annual.csv` (756 dòng, 15 cột) và `metadata\nei_method.json`.
+2. Kiểm `data_processed\nei_annual.csv` (756 dòng, 12 cột) và `metadata\nei_method.json`.
 3. `python -m backend.data.load_nei --csv data_processed\nei_annual.csv` (trên nhánh `night-app`).
 4. `python -m uvicorn backend.api.main:app --reload --port 8000`, mở bản đồ, chọn NEI.
