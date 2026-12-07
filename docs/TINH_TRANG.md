@@ -22,7 +22,7 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 Quyết định của người dùng (06/12):
 - Phần dư: chỉ nhận ở ô có POI đêm, vượt phân vị 95 của phần dư out-of-fold trên ô nhà ở thuần.
 - Che vườn cây (thanh long) như L_ind ở Bình Thuận, Long An, Tiền Giang (mã 60, 80, 82).
-  **Đây là mở rộng định nghĩa** so với ghi chú NEI — phải báo với cô.
+  **Đây là mở rộng định nghĩa** so với ghi chú NEI — **đã báo cô** (07/12).
 - Chỉ VIIRS 2014–2025; bỏ hiệu chỉnh tuyến tính tự viết, không dùng DMSP.
 - COVID: **một khung giãn cách chung cho cả nước** (07–09/2021), mốc nền cùng tháng 2019.
 - Điểm dịch vụ (07/12): OSM Việt Nam chỉ ~11% điểm có giờ mở cửa; lọc "chắc chắn mở đêm"
@@ -45,9 +45,41 @@ Quyết định của người dùng (06/12):
     ngưỡng 11,28→6,47; 110 ô có L_NE; ô ngoại suy 1.630→24. COVID: nhóm POI giảm 4,6%,
     nhóm đối chứng **sáng lên** 30,1% (ở nhà), chênh 34,7 điểm %; tương quan với L_NE
     vẫn yếu (r 0,17; riêng phần 0,04). Bước tiếp: chạy toàn quốc.
+    (Sau đó phát hiện chỉ số COVID bị méo do lấy trung bình % từng ô — xem giới hạn bên dưới.)
 
-Kế hoạch đưa NEI vào chính thức: `docs/PROMPT_DUA_NEI_CHINH_THUC.md` (chưa thực hiện).
-Còn treo: chưa chạy trên dữ liệu thật. Mã đọc thẳng **ảnh VIIRS cắt theo tỉnh** qua
+- Chạy toàn quốc (07/12, `--poi-set strict --model ols`, 63 tỉnh × 2014–2025 = 756 dòng):
+  không cảnh báo; R² 0,65–0,68 mọi năm; 34–38 ô ngoại suy; năm 2021 có 6 tỉnh NEI = 0;
+  NEI 2021 cao nhất Đà Nẵng 6,2%, Khánh Hòa 4,7%, Lâm Đồng 3,8%; Hà Nội 0,9%, TP.HCM 2,1%.
+
+**Quyết định đưa NEI vào chính thức (07/12)** — kế hoạch ở `docs/PROMPT_DUA_NEI_CHINH_THUC.md`,
+chưa thực hiện: bộ POI `strict`; mô hình `ols` (chưa chạy `rf`); dân số tạm theo WorldPop
+2020; công bố chuỗi NEI theo năm, không gắn cảnh báo trên app; không đưa kết quả COVID;
+không sửa chỉ số COVID; không truy nguyên tổng độ sáng cả nước nhảy.
+
+### Giới hạn của NEI (ghi ở đây, KHÔNG hiển thị trên app — quyết định 07/12)
+- **POI tĩnh**: một bản OSM (tải 07/12/2026) dùng cho mọi năm 2014–2025; quán mở sau
+  vẫn được tính là có ở năm trước. OSM Việt Nam chỉ ~11% điểm có giờ mở cửa, nên bộ
+  `strict` thiên về bar/pub/nightclub; 29/63 tỉnh có dưới 10 điểm strict.
+- **Ước lượng thấp**: L_NE chỉ nhận ở ô có điểm strict và sáng vượt ngưỡng q95; ô có quán
+  nhưng vượt ít thì tính 0.
+- **Dân số tĩnh**: WorldPop 2020 cho mọi năm (chỉ dùng làm biến của mô hình).
+- **Ngưỡng phần dư chung cả nước** tăng 0,80 → 1,84 (2014 → 2025) theo độ sáng chung;
+  L_NE gần như đứng yên (11–13 nghìn) trong khi NTL tăng, nên NEI giảm theo năm (cả nước
+  1,04% → 0,61% năm 2021) có thể một phần do cách tính, không hẳn do kinh tế đêm.
+- **Tổng độ sáng cả nước nhảy ±25%/năm** (2019 1,99 tr → 2020 1,48 tr → 2021 1,82 tr →
+  2022 1,40 tr) trong khi Hà Nội, TP.HCM, Đà Nẵng tăng mượt. Đã loại: thiếu tháng, trộn
+  sản phẩm VIIRS, mây, nền nhiễu vùng núi. Nguyên nhân chưa rõ (nghi thanh long, tàu cá
+  ven bờ); quyết định không truy thêm. Vì ngưỡng tính chung, nhiễu này ảnh hưởng mọi tỉnh.
+- **`ntl_sum` của NEI khác `sol`** của app (ô 500 m, trung vị theo ô, bỏ pixel cf_cvg<2,
+  bỏ ô biển); không chia `l_ne` cho `sol`.
+- **Tỷ lệ NEI không ổn định ở tỉnh tối**: vài ô sáng đã đẩy tỷ lệ lên (Cao Bằng, Quảng Bình
+  lọt top 10 năm 2021); xếp hạng nên xem kèm `l_ne_density`.
+- **COVID không dùng được**: `mean_decline_pct` là trung bình % từng ô, bị ô mốc nền gần 0
+  làm méo (toàn quốc báo đối chứng "sáng lên 54%" trong khi trung bình giảm 3,53 → 2,58).
+  Tính theo tổng: ô có quán giảm 9%, ô nhà ở giảm 27%. Tương quan với L_NE ≈ 0.
+- **Che thanh long** (60, 80, 82) là mở rộng định nghĩa NEI, đã báo cô.
+
+Còn treo: chưa đưa vào app. Mã đọc thẳng **ảnh VIIRS cắt theo tỉnh** qua
 `manifest_candidates.csv` của `prepare_demo` (pixel giáp ranh chỉ lấy từ ảnh của tỉnh sở hữu ô).
 Quét `prepare_demo` phải gồm **2019** (mốc nền COVID) và 2014–2025. Thiếu WorldPop (một ảnh mật độ
 người/km² vào `data/worldpop/`) và OSM PBF. Chạy: `python research/nei/01_fetch_data_config.py`, rồi
