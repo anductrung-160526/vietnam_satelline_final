@@ -46,6 +46,7 @@ Quyết định của người dùng (06/12):
     nhóm đối chứng **sáng lên** 30,1% (ở nhà), chênh 34,7 điểm %; tương quan với L_NE
     vẫn yếu (r 0,17; riêng phần 0,04). Bước tiếp: chạy toàn quốc.
 
+Kế hoạch đưa NEI vào chính thức: `docs/PROMPT_DUA_NEI_CHINH_THUC.md` (chưa thực hiện).
 Còn treo: chưa chạy trên dữ liệu thật. Mã đọc thẳng **ảnh VIIRS cắt theo tỉnh** qua
 `manifest_candidates.csv` của `prepare_demo` (pixel giáp ranh chỉ lấy từ ảnh của tỉnh sở hữu ô).
 Quét `prepare_demo` phải gồm **2019** (mốc nền COVID) và 2014–2025. Thiếu WorldPop (một ảnh mật độ
