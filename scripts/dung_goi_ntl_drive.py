@@ -192,7 +192,8 @@ def main(argv=None):
         shutil.copy2(src, dst)
         if i % 500 == 0:
             print(f'  đã chép {i}/{len(jobs)}')
-    with (pkg / 'metadata' / 've_tinh_dmsp.csv').open('w', encoding='utf-8-sig', newline='') as s:
+    rec = pkg / 'metadata' / 've_tinh_dmsp.csv'
+    with (rec.open('w', encoding='utf-8-sig', newline='') if satellites or not rec.exists() else open(__import__('os').devnull, 'w')) as s:
         w = csv.writer(s)
         w.writerow(['year', 'satellite', 'source'])
         for y, sat in sorted(satellites.items()):
