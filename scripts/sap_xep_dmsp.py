@@ -73,7 +73,15 @@ def main(argv=None):
     ap.add_argument('--boundaries', type=Path, default=DEFAULT_BOUNDARIES)
     ap.add_argument('--apply', action='store_true', help='di chuyển thật (mặc định chỉ in kế hoạch)')
     a = ap.parse_args(argv)
-    files = [f for d in a.nguon for f in sorted(Path(d).glob('*')) if f.is_file()]
+    missing = [d for d in a.nguon if not Path(d).is_dir()]
+    if missing:
+        print('DỪNG: không thấy thư mục nguồn: ' + '; '.join(map(str, missing)))
+        return 1
+    # rglob: nhận cả ảnh đã bị kéo vào thư mục con
+    files = [f for d in a.nguon for f in sorted(Path(d).rglob('*.tif')) if f.is_file()]
+    if not files:
+        print('DỪNG: thư mục nguồn có, nhưng không có tệp .tif nào (Drive có thể chưa đồng bộ xong về máy)')
+        return 1
     moves, satellites, unknown = plan(files, province_folders(a.boundaries), a.dich)
     clash = [d for _, d in moves if d.exists()]
     print(f'{len(moves)} ảnh sẽ chuyển vào {a.dich} ({len({d.parent for _, d in moves})} thư mục con)')
