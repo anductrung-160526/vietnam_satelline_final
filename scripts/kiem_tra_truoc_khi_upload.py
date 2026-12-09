@@ -65,6 +65,12 @@ def kiem_anh(ten, thu_muc, can_co, theo_thang):
     if not files:
         print('  THIẾU: không có tệp .tif nào')
         return False, 0
+    toan_quoc = [f for f in files if f.name.upper().startswith('VN_')]
+    if toan_quoc and len(toan_quoc) < len(files):  # thư mục gộp: đếm riêng ảnh toàn quốc
+        nam_qg = {ky_anh(f, theo_thang) for f in toan_quoc}
+        print(f'  Ảnh toàn quốc: {len(toan_quoc)} tệp, thiếu kỳ: '
+              + (', '.join(str(k[0]) + (f'-{k[1]:02d}' if theo_thang else '') for k in can_co if k not in nam_qg) or 'không'))
+        files = [f for f in files if f not in toan_quoc]
     dem = Counter()
     khong_ro = []
     for f in files:
