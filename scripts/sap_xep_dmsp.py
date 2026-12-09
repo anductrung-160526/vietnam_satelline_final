@@ -99,7 +99,12 @@ def main(argv=None):
     for src, dst in moves:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), str(dst))
-    with (Path(a.dich) / 've_tinh_dmsp.csv').open('w', encoding='utf-8-sig', newline='') as stream:
+    record = Path(a.dich) / 've_tinh_dmsp.csv'
+    if record.exists():  # chạy nhiều lượt: giữ các năm đã ghi ở lượt trước
+        with record.open(encoding='utf-8-sig', newline='') as stream:
+            for row in csv.DictReader(stream):
+                satellites.setdefault(int(row['year']), row['satellite'])
+    with record.open('w', encoding='utf-8-sig', newline='') as stream:
         writer = csv.writer(stream)
         writer.writerow(['year', 'satellite', 'source'])
         for year, satellite in sorted(satellites.items()):
