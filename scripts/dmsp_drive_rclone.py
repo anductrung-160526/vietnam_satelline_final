@@ -67,6 +67,8 @@ def main(argv=None):
     if not a.apply:
         print('(chưa chuyển gì; đúng rồi thì chạy lại thêm --apply)')
         return 0
+    if a.ve_tinh:  # kiểm tra nơi ghi TRƯỚC khi chuyển, để ổ ngoài rút ra không làm hỏng giữa chừng
+        a.ve_tinh.parent.mkdir(parents=True, exist_ok=True)
     failed = 0
     for i, (s, d) in enumerate(moves, 1):
         r = subprocess.run(['rclone', 'moveto', a.remote + s, a.remote + d], capture_output=True, text=True)
