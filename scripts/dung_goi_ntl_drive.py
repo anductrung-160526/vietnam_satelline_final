@@ -40,6 +40,9 @@ CSV_NAMES = ['ntl_panel.csv', 'ntl_annual.csv', 'ntl_monthly.csv', 'ntl_overlap_
 REPO_METADATA = ['backend/data/provinces.geojson', 'docs/NIGHT_DATA_DICTIONARY.md']
 REPO_DOCS = ['docs/NIGHT_DATA_DICTIONARY.md', 'docs/CHI_SO_KINH_TE_DEM.md', 'docs/BANG_DU_LIEU_THEO_THANG.md',
              'docs/XUAT_ANH_DEM_RA_DRIVE.md', 'docs/TINH_TRANG.md']
+# Ứng dụng VNGISDash (dashboard/): mã frontend + backend; kèm vngis.db để chạy được ngay.
+REPO_DASHBOARD = ['frontend', 'backend', 'Dockerfile.backend', 'README.md']
+SKIP_DIRS = {'__pycache__', '.venv', '.pytest_cache', 'ranh_gioi'}
 REPO_CODE = ['scripts/tai_dmsp_len_drive.py', 'scripts/sap_xep_dmsp.py', 'scripts/dung_goi_ntl_drive.py',
              'scripts/kiem_tra_truoc_khi_upload.py', 'backend/data/calculate_ntl.py',
              'research/nei/02_extract_L_NE.py']
@@ -72,6 +75,7 @@ def copy_jobs(pairs):
         src = Path(src)
         files = [(src, dst)] if src.is_file() else [
             (f, dst / f.relative_to(src)) for f in sorted(src.rglob('*')) if f.is_file()] if src.is_dir() else []
+        files = [(s, d) for s, d in files if not (set(s.parts) & SKIP_DIRS or '.db.backup_' in s.name)]
         jobs += [(s, d) for s, d in files if not (d.exists() and d.stat().st_size == s.stat().st_size)]
     return jobs
 
@@ -104,13 +108,14 @@ Cập nhật: {dt.date.today():%d/%m/%Y}
 ## Cấu trúc
 | Thư mục | Nội dung |
 |---|---|
-| `raw_data/NTL/DMSP/` | Ảnh DMSP toàn quốc theo năm `VN_DMSP_<năm>.tif` |
+| `raw_data/NTL/DMSP/` | Ảnh DMSP thô: toàn quốc `VN_DMSP_<năm>.tif` và theo tỉnh `<mã_tên>/<mã>_DMSP_<năm>.tif` |
 | `raw_data/NTL/VIIRS/` | Ảnh VIIRS thô theo tháng |
-| `data_intermediate/DMSP_ANNUAL/<mã_tên>/` | DMSP cắt theo ranh giới từng tỉnh `<mã>_DMSP_<năm>.tif` |
+| `data_intermediate/DMSP_ANNUAL/<mã_tên>/` | DMSP theo tỉnh dùng cho bảng chỉ số. Trùng giá trị với bản thô vì `stable_lights` đã loại nền, không lọc thêm (ngưỡng nền DMSP = 0) |
 | `data_intermediate/VIIRS_MONTHLY/<mã_tên>/` | VIIRS đã lọc và cắt theo tỉnh |
 | `data_processed/` | Bảng chỉ số, khoá `province_code` + `year` + `month` (`month` = 0 với dòng năm) |
 | `metadata/` | Ranh giới tỉnh (`provinces.geojson`), từ điển biến, vệ tinh DMSP theo năm, tham số mô hình |
 | `code/` | Script tải ảnh, sắp xếp và tính chỉ số |
+| `dashboard/` | Ứng dụng VNGISDash: `frontend/`, `backend/` (FastAPI, cơ sở dữ liệu `backend/data/vngis.db`); cách chạy ở `dashboard/README.md` |
 | `docs/` | Tài liệu mô tả bộ dữ liệu và phương pháp |
 | `logs/` | Nhật ký cập nhật |
 
@@ -157,6 +162,7 @@ def main(argv=None):
     pairs += [(ROOT / f, pkg / 'metadata' / Path(f).name) for f in REPO_METADATA[1:]]
     pairs += [(ROOT / f, pkg / 'docs' / Path(f).name) for f in REPO_DOCS]
     pairs += [(ROOT / f, pkg / 'code' / Path(f).name) for f in REPO_CODE]
+    pairs += [(ROOT / f, pkg / 'dashboard' / f) for f in REPO_DASHBOARD]
     if a.e_goi and not a.bo_viirs:
         pairs += [(a.e_goi / 'raw_data' / 'NTL' / 'VIIRS', pkg / 'raw_data' / 'NTL' / 'VIIRS'),
                   (a.e_goi / 'data_intermediate' / 'VIIRS_MONTHLY', pkg / 'data_intermediate' / 'VIIRS_MONTHLY')]
