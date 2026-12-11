@@ -9,6 +9,8 @@
       data_processed/                    ntl_*.csv, nei_annual.csv, nei_monthly.csv
       metadata/                          ranh giới 63 tỉnh, từ điển biến, ve_tinh_dmsp.csv, nei_method.json
       code/                              script tải và tính chỉ số
+      dashboard/                         ứng dụng; chạy: python dashboard/chay_app.py
+      dashboard/du_lieu_app/             tệp vngis.db trỏ tới (ảnh tỉnh, COG, CSV snapshot) mà gói chưa có
       docs/                              tài liệu bộ dữ liệu
       logs/nhat_ky_cap_nhat.csv          Ngày | Người thực hiện | Loại ảnh | Nội dung
 
@@ -23,6 +25,9 @@ Mặc định chỉ in kế hoạch; thêm --apply để làm thật.
 import argparse
 import csv
 import datetime as dt
+import hashlib
+import os
+import sqlite3
 import re
 import shutil
 import sys
@@ -30,6 +35,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sap_xep_dmsp import NATIONAL_FOLDER, province_folders  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from backend.data.doi_goc import cac_phan, tham_chieu  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = 'VN_NTL_Panel_2004_2025'
@@ -41,7 +49,7 @@ REPO_METADATA = ['backend/data/provinces.geojson', 'docs/NIGHT_DATA_DICTIONARY.m
 REPO_DOCS = ['docs/NIGHT_DATA_DICTIONARY.md', 'docs/CHI_SO_KINH_TE_DEM.md', 'docs/BANG_DU_LIEU_THEO_THANG.md',
              'docs/XUAT_ANH_DEM_RA_DRIVE.md', 'docs/TINH_TRANG.md']
 # Ứng dụng VNGISDash (dashboard/): mã frontend + backend; kèm vngis.db để chạy được ngay.
-REPO_DASHBOARD = ['frontend', 'backend', 'Dockerfile.backend', 'README.md']
+REPO_DASHBOARD = ['frontend', 'backend', 'chay_app.py', 'Dockerfile.backend', 'README.md']
 SKIP_DIRS = {'__pycache__', '.venv', '.pytest_cache', 'ranh_gioi'}
 REPO_CODE = ['scripts/tai_dmsp_len_drive.py', 'scripts/sap_xep_dmsp.py', 'scripts/dung_goi_ntl_drive.py',
              'scripts/kiem_tra_truoc_khi_upload.py', 'backend/data/calculate_ntl.py',
@@ -68,16 +76,67 @@ def dmsp_moves(sources, folders, pkg):
     return moves, satellites, unknown
 
 
+SMALL = 50 * 1024 * 1024
+
+
+def _sha(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def same_file(src, dst):
+    """Đích đã có đúng tệp này. Tệp nhỏ (mã, CSV, vngis.db) so cả nội dung: SQLite sửa tại chỗ
+    thường giữ nguyên kích thước, so kích thước thôi thì bản db mới không bao giờ lên Drive."""
+    if not dst.exists() or dst.stat().st_size != src.stat().st_size:
+        return False
+    return src.stat().st_size > SMALL or _sha(src) == _sha(dst)
+
+
 def copy_jobs(pairs):
-    """[(nguồn tệp hoặc thư mục, đích)] → từng tệp cần chép (bỏ qua tệp đã có cùng kích thước)."""
+    """[(nguồn tệp hoặc thư mục, đích)] → từng tệp cần chép (bỏ qua tệp đích đã giống hệt)."""
     jobs = []
     for src, dst in pairs:
         src = Path(src)
         files = [(src, dst)] if src.is_file() else [
             (f, dst / f.relative_to(src)) for f in sorted(src.rglob('*')) if f.is_file()] if src.is_dir() else []
-        files = [(s, d) for s, d in files if not (set(s.parts) & SKIP_DIRS or '.db.backup_' in s.name)]
-        jobs += [(s, d) for s, d in files if not (d.exists() and d.stat().st_size == s.stat().st_size)]
+        files = [(s, d) for s, d in files if not (set(s.parts) & SKIP_DIRS or '.db.backup_' in s.name
+                                                  or s.name.endswith('.doi_goc_tmp'))]
+        jobs += [(s, d) for s, d in files if not same_file(s, d)]
     return jobs
+
+
+def app_files(db, pkg, planned):
+    """Tệp vngis.db trỏ tới mà gói chưa có (kể cả sau khi chép theo kế hoạch) → dashboard/du_lieu_app/.
+
+    Gói đã có tệp cùng tên và cùng kích thước thì thôi: doi_goc sẽ tìm ra nó khi tải về.
+    Thư mục đích giữ nguyên đường dẫn cũ (bỏ ký tự ổ) để doi_goc khớp được đuôi đường dẫn."""
+    if not Path(db).is_file():
+        return [], []
+    with sqlite3.connect(f'file:{db}?mode=ro', uri=True) as connection:
+        refs = tham_chieu(connection)
+    have = {}
+    for folder, dirs, files in os.walk(pkg) if pkg.is_dir() else []:
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for name in files:
+            have.setdefault((name.lower(), (Path(folder) / name).stat().st_size), True)
+    for src, dst in planned:
+        have.setdefault((dst.name.lower(), src.stat().st_size), True)
+    pairs, gone = [], []
+    for old in sorted(refs):
+        src = Path(old)
+        if src.is_dir():
+            continue
+        if not src.is_file():
+            gone.append(old)
+            continue
+        if (src.name.lower(), src.stat().st_size) in have:
+            continue
+        have[(src.name.lower(), src.stat().st_size)] = True
+        pairs.append((src, pkg / 'dashboard' / 'du_lieu_app' / Path(*cac_phan(old))))
+    return pairs, gone
 
 
 def find_csvs(roots):
@@ -115,9 +174,21 @@ Cập nhật: {dt.date.today():%d/%m/%Y}
 | `data_processed/` | Bảng chỉ số, khoá `province_code` + `year` + `month` (`month` = 0 với dòng năm) |
 | `metadata/` | Ranh giới tỉnh (`provinces.geojson`), từ điển biến, vệ tinh DMSP theo năm, tham số mô hình |
 | `code/` | Script tải ảnh, sắp xếp và tính chỉ số |
-| `dashboard/` | Ứng dụng VNGISDash: `frontend/`, `backend/` (FastAPI, cơ sở dữ liệu `backend/data/vngis.db`); cách chạy ở `dashboard/README.md` |
+| `dashboard/` | Ứng dụng VNGISDash: `frontend/`, `backend/` (FastAPI, cơ sở dữ liệu `backend/data/vngis.db`), `du_lieu_app/` (ảnh tỉnh, COG bản đồ, CSV mà app đọc nhưng gói chưa có ở chỗ khác) |
 | `docs/` | Tài liệu mô tả bộ dữ liệu và phương pháp |
 | `logs/` | Nhật ký cập nhật |
+
+## Chạy ứng dụng ngay sau khi tải gói
+Cần Python 3.10 trở lên. Tải **cả thư mục** gói về (không chỉ `dashboard/`), rồi:
+
+```
+cd {PACKAGE}/dashboard
+pip install -r backend/requirements.txt
+python chay_app.py
+```
+
+Mở http://localhost:8000. Lần chạy đầu, `chay_app.py` đổi đường dẫn trong `vngis.db` sang thư mục
+gói trên máy này và đối chiếu SHA-256 từng tệp (có thể mất vài phút); các lần sau bật ngay.
 
 ## Bảng chỉ số
 {tables}
@@ -139,6 +210,8 @@ def main(argv=None):
     ap.add_argument('--nguoi', default='', help='người thực hiện, ghi vào nhật ký')
     ap.add_argument('--bo-viirs', action='store_true', help='không chép ảnh VIIRS (khi Drive chưa đủ dung lượng)')
     ap.add_argument('--boundaries', type=Path, default=ROOT / 'backend' / 'data' / 'provinces.geojson')
+    ap.add_argument('--db', type=Path, default=ROOT / 'backend' / 'data' / 'vngis.db',
+                    help='cơ sở dữ liệu của app; mọi tệp nó trỏ tới được đưa vào gói')
     ap.add_argument('--apply', action='store_true')
     a = ap.parse_args(argv)
 
@@ -167,6 +240,8 @@ def main(argv=None):
         pairs += [(a.e_goi / 'raw_data' / 'NTL' / 'VIIRS', pkg / 'raw_data' / 'NTL' / 'VIIRS'),
                   (a.e_goi / 'data_intermediate' / 'VIIRS_MONTHLY', pkg / 'data_intermediate' / 'VIIRS_MONTHLY')]
     jobs = copy_jobs(pairs)
+    extra, gone = app_files(a.db, pkg, jobs + [(s, d) for s, d in moves])
+    jobs += copy_jobs(extra)
 
     n_nat = sum(1 for _, d in moves if d.parent.name == 'DMSP')
     print(f'Gói: {pkg}')
@@ -175,6 +250,11 @@ def main(argv=None):
     if unknown:
         print(f'  bỏ qua {len(unknown)} tệp không đúng mẫu tên, ví dụ {unknown[0].name}')
     print(f'Chép {len(jobs)} tệp ({sum(s.stat().st_size for s, _ in jobs) / 1e9:.2f} GB)')
+    print(f'Tệp app cần mà gói chưa có → dashboard/du_lieu_app/: {len(extra)} tệp '
+          f'({sum(s.stat().st_size for s, _ in extra) / 1e9:.2f} GB)')
+    if gone:
+        print(f'  CẢNH BÁO: {len(gone)} tệp vngis.db trỏ tới đã không còn trên máy này, ví dụ {gone[0]};'
+              ' app sẽ báo mất ở các mục đó')
     print('Bảng chỉ số tìm thấy:', ', '.join(csvs) or '(không có)')
     missing = [n for n in CSV_NAMES if n not in csvs]
     if missing:

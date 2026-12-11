@@ -1,4 +1,4 @@
-# Tình trạng dự án — cập nhật 07/12/2026
+# Tình trạng dự án — cập nhật 11/12/2026
 
 Tệp này cố ý NGẮN. Nó để một phiên làm việc mới đọc trong vài giây rồi bắt tay ngay,
 không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
@@ -12,6 +12,25 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
 - 240 test pass (07/12, gồm 40 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
+
+## Vừa xong (11/12): gói Drive chạy được ngay trên máy khác
+
+Thử mô phỏng tải gói về máy khác: app vẫn mở, số vẫn hiện, nhưng ảnh tỉnh 410, màn kinh tế
+mất cặp hồi quy (β), bảng báo "CSV snapshot nền đã mất/đổi" — vì `vngis.db` ghi đường dẫn
+tuyệt đối `E:\SatelliteData\...` và chữ ký mtime đổi khi tải về.
+- `backend/data/doi_goc.py`: tìm lại mọi tệp db trỏ tới trong gói (tên + đuôi thư mục +
+  kích thước, **SHA-256 nếu chữ ký có**), ghi đường dẫn và mtime mới; sao lưu db trước khi
+  ghi; tệp khác nội dung thì để nguyên (app vẫn báo đổi). `--thu` chỉ báo.
+- `chay_app.py` (gốc repo, chép vào `dashboard/`): gọi `doi_goc` rồi bật uvicorn. Lệnh chạy gói:
+  `cd dashboard && pip install -r backend/requirements.txt && python chay_app.py`.
+- `scripts/dung_goi_ntl_drive.py`: chép thêm mọi tệp db trỏ tới mà gói chưa có vào
+  `dashboard/du_lieu_app/` (gồm ảnh `cog/`, ảnh tỉnh, CSV snapshot); tệp < 50 MB so cả nội
+  dung, nên `vngis.db` sửa tại chỗ (cùng kích thước) vẫn được chép lại; README gói có mục chạy app.
+- `tests/test_doi_goc.py` (5 test); 252 test qua. Đã chạy thật `chay_app.py` trên gói mô phỏng.
+
+**Còn phải làm trên Windows:** chạy lại `dung_goi_ntl_drive.py` (xem kế hoạch: số GB của
+`du_lieu_app/`), rồi `--apply`; tải gói về một thư mục khác/máy khác để thử `python chay_app.py`.
+Bảng `cog_image` đang rỗng nên bản đồ nền vẫn trống cho tới khi chạy `build_cogs`.
 
 ## Vừa xong (07/12): đưa NEI vào dữ liệu chính thức — mã xong, CHƯA chạy trên dữ liệu thật
 

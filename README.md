@@ -84,6 +84,15 @@ python3 -m uvicorn backend.api.main:app --reload --port 8000
 Mở <http://localhost:8000>. Đầu mối `/api/health` cho biết máy chủ đang phục vụ đúng
 tệp giao diện nào — hữu ích khi màn hình không giống bản vừa sửa.
 
+### Chạy từ gói tải về (Drive)
+
+Trong gói `VN_NTL_Panel_2004_2025/dashboard/` chạy `python chay_app.py`. `vngis.db` ghi đường
+dẫn tuyệt đối của máy đóng gói (`E:\SatelliteData\...`); lần đầu, `chay_app.py` gọi
+`backend/data/doi_goc.py` để tìm lại từng tệp trong gói (đối chiếu SHA-256, sao lưu db
+trước khi ghi) rồi mới bật app. Tệp nào không tìm thấy hoặc khác nội dung thì app vẫn
+báo mất/đổi như cũ. Tệp db trỏ tới mà gói chưa có được `scripts/dung_goi_ntl_drive.py`
+chép vào `dashboard/du_lieu_app/`.
+
 ## Số liệu kinh tế
 
 Điền `backend/data/economy_mau.csv`, lưu thành `data_processed/economy.csv`, chạy lại
