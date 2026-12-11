@@ -20,8 +20,10 @@ Kiểm tra: mở PowerShell (Windows) hoặc Terminal (macOS), gõ `python --ver
 3. Sau khi giải nén phải thấy thư mục `VN_NTL_Panel_2004_2025` chứa `dashboard`,
    `data_processed`, `data_intermediate`, `raw_data`, `metadata`...
 
-Đặt thư mục ở ổ máy (ví dụ `D:\VN_NTL_Panel_2004_2025`), tránh thư mục đang đồng bộ
-OneDrive/Drive vì cơ sở dữ liệu có thể bị khoá khi đang ghi.
+**Giải nén vào đường dẫn ngắn**, ví dụ `D:\NTL\`, không giải nén sâu trong `Downloads`:
+trong `dashboard\du_lieu_app\` có thư mục lồng sâu, Windows mặc định không xử lý đường
+dẫn dài hơn 260 ký tự nên giải nén chỗ sâu sẽ lỗi hoặc thiếu tệp. Tránh thư mục đang đồng
+bộ OneDrive/Drive (cơ sở dữ liệu có thể bị khoá khi đang ghi) và thư mục chỉ đọc.
 
 ## 3. Cài thư viện (một lần)
 
@@ -58,6 +60,7 @@ Mở trình duyệt tại **http://localhost:8000**.
 | `No module named ...` | Chưa chạy bước 3, hoặc chạy ở sai thư mục |
 | `còn thiếu N` với N > 0 | Một phần gói chưa tải/giải nén đủ; tải lại phần thiếu rồi chạy lại `python chay_app.py` |
 | `address already in use` | Đã có ứng dụng khác dùng cổng 8000: `python chay_app.py --port 8001`, mở http://localhost:8001 |
+| Giải nén báo lỗi "path too long" / thiếu tệp trong `du_lieu_app` | Giải nén lại vào đường dẫn ngắn như `D:\NTL\` |
 | `database is locked` | Thư mục nằm trong OneDrive/Drive đang đồng bộ: chuyển gói ra ổ khác |
 
 ## Ba màn hình
