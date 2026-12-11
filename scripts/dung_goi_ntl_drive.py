@@ -46,7 +46,7 @@ _DMSP = re.compile(r'^(VN|\d{2})_DMSP_(\d{4})(?:_(F\d{2}))?(?:-\d+-\d+)?\.tif$',
 CSV_NAMES = ['ntl_panel.csv', 'ntl_annual.csv', 'ntl_monthly.csv', 'ntl_overlap_2013.csv',
              'nei_annual.csv', 'nei_monthly.csv']
 REPO_METADATA = ['backend/data/provinces.geojson', 'docs/NIGHT_DATA_DICTIONARY.md']
-REPO_DOCS = ['docs/NIGHT_DATA_DICTIONARY.md', 'docs/CHI_SO_KINH_TE_DEM.md', 'docs/BANG_DU_LIEU_THEO_THANG.md',
+REPO_DOCS = ['docs/HUONG_DAN_CHAY_APP.md', 'docs/NIGHT_DATA_DICTIONARY.md', 'docs/CHI_SO_KINH_TE_DEM.md', 'docs/BANG_DU_LIEU_THEO_THANG.md',
              'docs/XUAT_ANH_DEM_RA_DRIVE.md', 'docs/TINH_TRANG.md']
 # Ứng dụng VNGISDash (dashboard/): mã frontend + backend; kèm vngis.db để chạy được ngay.
 REPO_DASHBOARD = ['frontend', 'backend', 'chay_app.py', 'Dockerfile.backend', 'README.md']
@@ -90,9 +90,16 @@ def _sha(path):
 def same_file(src, dst):
     """Đích đã có đúng tệp này. Tệp nhỏ (mã, CSV, vngis.db) so cả nội dung: SQLite sửa tại chỗ
     thường giữ nguyên kích thước, so kích thước thôi thì bản db mới không bao giờ lên Drive."""
-    if not dst.exists() or dst.stat().st_size != src.stat().st_size:
+    if not dst.exists():
         return False
-    return src.stat().st_size > SMALL or _sha(src) == _sha(dst)
+    s, d = src.stat(), dst.stat()
+    if s.st_size != d.st_size:
+        return False
+    # Tệp đã chép bằng copy2 giữ nguyên mtime: trùng mtime (sai số 2 giây của FAT/Drive) thì
+    # coi là giống, khỏi băm. Chỉ băm khi mtime khác mà kích thước trùng (vd. vngis.db sửa tại chỗ).
+    if abs(s.st_mtime - d.st_mtime) <= 2:
+        return True
+    return s.st_size > SMALL or _sha(src) == _sha(dst)
 
 
 def copy_jobs(pairs):
@@ -104,8 +111,16 @@ def copy_jobs(pairs):
             (f, dst / f.relative_to(src)) for f in sorted(src.rglob('*')) if f.is_file()] if src.is_dir() else []
         files = [(s, d) for s, d in files if not (set(s.parts) & SKIP_DIRS or '.db.backup_' in s.name
                                                   or s.name.endswith('.doi_goc_tmp'))]
-        jobs += [(s, d) for s, d in files if not same_file(s, d)]
+        for s, d in files:
+            _checked[0] += 1
+            if _checked[0] % 2000 == 0:
+                print(f'  đã kiểm {_checked[0]} tệp ...', flush=True)
+            if not same_file(s, d):
+                jobs.append((s, d))
     return jobs
+
+
+_checked = [0]
 
 
 def app_files(db, pkg, planned):
@@ -187,7 +202,7 @@ pip install -r backend/requirements.txt
 python chay_app.py
 ```
 
-Mở http://localhost:8000. Lần chạy đầu, `chay_app.py` đổi đường dẫn trong `vngis.db` sang thư mục
+Mở http://localhost:8000. Hướng dẫn đầy đủ (cài Python, xử lý lỗi): `docs/HUONG_DAN_CHAY_APP.md`. Lần chạy đầu, `chay_app.py` đổi đường dẫn trong `vngis.db` sang thư mục
 gói trên máy này và đối chiếu SHA-256 từng tệp (có thể mất vài phút); các lần sau bật ngay.
 
 ## Bảng chỉ số
@@ -239,6 +254,7 @@ def main(argv=None):
     if a.e_goi and not a.bo_viirs:
         pairs += [(a.e_goi / 'raw_data' / 'NTL' / 'VIIRS', pkg / 'raw_data' / 'NTL' / 'VIIRS'),
                   (a.e_goi / 'data_intermediate' / 'VIIRS_MONTHLY', pkg / 'data_intermediate' / 'VIIRS_MONTHLY')]
+    print('Đang so với gói đích (mỗi 2000 tệp in một dòng) ...', flush=True)
     jobs = copy_jobs(pairs)
     extra, gone = app_files(a.db, pkg, jobs + [(s, d) for s, d in moves])
     jobs += copy_jobs(extra)
@@ -277,7 +293,7 @@ def main(argv=None):
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
         if i % 500 == 0:
-            print(f'  đã chép {i}/{len(jobs)}')
+            print(f'  đã chép {i}/{len(jobs)}', flush=True)
     rec = pkg / 'metadata' / 've_tinh_dmsp.csv'
     with (rec.open('w', encoding='utf-8-sig', newline='') if satellites or not rec.exists() else open(__import__('os').devnull, 'w')) as s:
         w = csv.writer(s)
