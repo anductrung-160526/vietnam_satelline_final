@@ -49,7 +49,7 @@ REPO_METADATA = ['backend/data/provinces.geojson', 'docs/NIGHT_DATA_DICTIONARY.m
 REPO_DOCS = ['docs/HUONG_DAN_CHAY_APP.md', 'docs/NIGHT_DATA_DICTIONARY.md', 'docs/CHI_SO_KINH_TE_DEM.md', 'docs/BANG_DU_LIEU_THEO_THANG.md',
              'docs/XUAT_ANH_DEM_RA_DRIVE.md', 'docs/TINH_TRANG.md']
 # Ứng dụng VNGISDash (dashboard/): mã frontend + backend; kèm vngis.db để chạy được ngay.
-REPO_DASHBOARD = ['frontend', 'backend', 'chay_app.py', 'Dockerfile.backend', 'README.md']
+REPO_DASHBOARD = ['frontend', 'backend', 'chay_app.py', 'CHAY_APP.bat', 'Dockerfile.backend', 'README.md']
 SKIP_DIRS = {'__pycache__', '.venv', '.pytest_cache', 'ranh_gioi'}
 REPO_CODE = ['scripts/tai_dmsp_len_drive.py', 'scripts/sap_xep_dmsp.py', 'scripts/dung_goi_ntl_drive.py',
              'scripts/kiem_tra_truoc_khi_upload.py', 'backend/data/calculate_ntl.py',
@@ -194,7 +194,9 @@ Cập nhật: {dt.date.today():%d/%m/%Y}
 | `logs/` | Nhật ký cập nhật |
 
 ## Chạy ứng dụng ngay sau khi tải gói
-Cần Python 3.10 trở lên. Tải **cả thư mục** gói về (không chỉ `dashboard/`), rồi:
+Cần Python 3.10 trở lên. Tải **cả thư mục** gói về (không chỉ `dashboard/`), giải nén vào đường dẫn ngắn
+(ví dụ `D:\\NTL\\`). **Windows: nhấp đúp `dashboard\\CHAY_APP.bat`** (lần đầu tự cài thư viện, cần Internet).
+Cách gõ lệnh tương đương:
 
 ```
 cd {PACKAGE}/dashboard

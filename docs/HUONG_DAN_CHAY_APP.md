@@ -25,7 +25,16 @@ trong `dashboard\du_lieu_app\` có thư mục lồng sâu, Windows mặc định
 dẫn dài hơn 260 ký tự nên giải nén chỗ sâu sẽ lỗi hoặc thiếu tệp. Tránh thư mục đang đồng
 bộ OneDrive/Drive (cơ sở dữ liệu có thể bị khoá khi đang ghi) và thư mục chỉ đọc.
 
-## 3. Cài thư viện (một lần)
+## 3. Cách nhanh nhất (Windows): nhấp đúp `CHAY_APP.bat`
+
+Vào thư mục `dashboard`, **nhấp đúp `CHAY_APP.bat`**. Lần đầu nó tự cài thư viện (cần
+Internet, 2–5 phút), tự chuyển đường dẫn dữ liệu sang máy này, rồi tự mở trình duyệt tại
+http://localhost:8000. Các lần sau nhấp đúp là chạy. Tắt: đóng cửa sổ đen.
+Nếu máy chưa có Python, tệp sẽ mở trang tải Python (bước 1).
+
+Bỏ qua bước 4–5 nếu cách này chạy được.
+
+## 4. Cài thư viện (một lần, nếu chạy bằng lệnh)
 
 Mở PowerShell **trong thư mục `dashboard`** (trong File Explorer: vào `dashboard`, gõ
 `powershell` vào thanh địa chỉ rồi Enter), chạy:
@@ -36,7 +45,7 @@ pip install -r backend\requirements.txt
 
 Mất khoảng 2–5 phút. (macOS: `pip3 install -r backend/requirements.txt`.)
 
-## 4. Chạy
+## 5. Chạy
 
 Vẫn trong thư mục `dashboard`:
 
@@ -52,12 +61,12 @@ Mở trình duyệt tại **http://localhost:8000**.
   sau bật ngay.
 - Tắt ứng dụng: bấm `Ctrl + C` trong cửa sổ PowerShell.
 
-## 5. Nếu gặp lỗi
+## 6. Nếu gặp lỗi
 
 | Thông báo | Cách xử lý |
 |---|---|
 | `python` không được nhận ra | Cài lại Python, nhớ tích "Add python.exe to PATH"; hoặc thử `py chay_app.py` |
-| `No module named ...` | Chưa chạy bước 3, hoặc chạy ở sai thư mục |
+| `No module named ...` | Chưa chạy bước 4, hoặc chạy ở sai thư mục |
 | `còn thiếu N` với N > 0 | Một phần gói chưa tải/giải nén đủ; tải lại phần thiếu rồi chạy lại `python chay_app.py` |
 | `address already in use` | Đã có ứng dụng khác dùng cổng 8000: `python chay_app.py --port 8001`, mở http://localhost:8001 |
 | Giải nén báo lỗi "path too long" / thiếu tệp trong `du_lieu_app` | Giải nén lại vào đường dẫn ngắn như `D:\NTL\` |

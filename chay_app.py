@@ -28,6 +28,7 @@ def main(argv=None):
     ap.add_argument('--host', default='127.0.0.1')
     ap.add_argument('--goi', type=Path, default=None, help='thư mục gói (mặc định: thư mục cha của dashboard/)')
     ap.add_argument('--khong-doi-goc', action='store_true', help='không kiểm/đổi đường dẫn trong vngis.db')
+    ap.add_argument('--mo-trinh-duyet', action='store_true', help='tự mở trình duyệt khi app đã sẵn sàng')
     a = ap.parse_args(argv)
 
     from backend.data import doi_goc
@@ -45,6 +46,10 @@ def main(argv=None):
 
     import uvicorn
     print(f'Mở http://{a.host}:{a.port}')
+    if a.mo_trinh_duyet:
+        import threading
+        import webbrowser
+        threading.Timer(3, webbrowser.open, args=[f'http://localhost:{a.port}']).start()
     uvicorn.run('backend.api.main:app', host=a.host, port=a.port)
     return 0
 
