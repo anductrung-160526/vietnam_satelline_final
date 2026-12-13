@@ -69,7 +69,8 @@ Mở PowerShell trong thư mục `dashboard\`.
    python -m backend.data.calculate_ntl --manifest <đường dẫn manifest_candidates.csv> --root E:\SatelliteData --calibrate
    ```
    Kết quả ghi vào `VN_NTL_Panel_2004_2025/data_processed/` (`ntl_panel.csv`, `ntl_annual.csv`,
-   `ntl_monthly.csv`, `ntl_overlap_2013.csv`).
+   `ntl_monthly.csv`). Lệnh cũng ghi `ntl_overlap_2013.csv` (cặp DMSP–VIIRS 2013 dùng khớp hiệu
+   chỉnh); tệp này là bảng phụ, không đưa vào gói bàn giao.
 3. Tính chỉ số kinh tế đêm (NEI), trong thư mục `code\research\nei\`:
    - Cài thư viện riêng: `pip install -r requirements.txt`.
    - Chuẩn bị dữ liệu phụ trợ trong `code\data\`: một ảnh mật độ dân số WorldPop ở

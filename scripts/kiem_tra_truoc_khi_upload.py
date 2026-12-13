@@ -22,7 +22,7 @@ from pathlib import Path
 DMSP_YEARS = range(2004, 2014)
 VIIRS_PERIODS = [(y, m) for y in range(2013, 2026) for m in range(1, 13)]
 TINH = 63
-CSV_CAN_CO = ['ntl_panel.csv', 'ntl_annual.csv', 'ntl_monthly.csv', 'ntl_overlap_2013.csv',
+CSV_CAN_CO = ['ntl_panel.csv', 'ntl_annual.csv', 'ntl_monthly.csv',
               'nei_annual.csv', 'nei_monthly.csv']
 RANH_GIOI_DUOI = {'.geojson', '.json', '.gpkg', '.shp', '.zip'}
 

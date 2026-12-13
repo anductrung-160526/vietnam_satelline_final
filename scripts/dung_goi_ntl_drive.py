@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = 'VN_NTL_Panel_2004_2025'
 _DMSP = re.compile(r'^(VN|\d{2})_DMSP_(\d{4})(?:_(F\d{2}))?(?:-\d+-\d+)?\.tif$', re.IGNORECASE)
 
-CSV_NAMES = ['ntl_panel.csv', 'ntl_annual.csv', 'ntl_monthly.csv', 'ntl_overlap_2013.csv',
+CSV_NAMES = ['ntl_panel.csv', 'ntl_annual.csv', 'ntl_monthly.csv',
              'nei_annual.csv', 'nei_monthly.csv']
 REPO_METADATA = ['backend/data/provinces.geojson', 'docs/NIGHT_DATA_DICTIONARY.md', 'docs/TRICH_DAN_NGUON_ANH.md']
 # docs/ theo kế hoạch: hướng dẫn cập nhật cho các năm sau + biên bản kiểm tra (sinh khi --apply);
@@ -53,7 +53,8 @@ REPO_DOCS = ['docs/HUONG_DAN_CAP_NHAT.md', 'docs/CHI_SO_KINH_TE_DEM.md']
 # Tệp do các phiên bản trước của script đặt vào gói, nay không thuộc gói nữa.
 OBSOLETE = ['docs/HUONG_DAN_CHAY_APP.md', 'docs/HUONG_DAN_SU_DUNG.md', 'docs/NIGHT_DATA_DICTIONARY.md',
             'docs/BANG_DU_LIEU_THEO_THANG.md', 'docs/XUAT_ANH_DEM_RA_DRIVE.md', 'docs/TINH_TRANG.md',
-            'dashboard/README.md', 'code/02_extract_L_NE.py']
+            'dashboard/README.md', 'code/02_extract_L_NE.py',
+            'data_processed/ntl_overlap_2013.csv']
 # Ứng dụng VNGISDash (dashboard/): mã frontend + backend; kèm vngis.db để chạy được ngay.
 REPO_DASHBOARD = ['frontend', 'backend', 'chay_app.py', 'CHAY_APP.bat', 'Dockerfile.backend']
 DASHBOARD_GUIDE = 'docs/HUONG_DAN_SU_DUNG.md'
@@ -256,7 +257,6 @@ TABLE_NOTES = {
     'ntl_panel.csv': 'Bộ chính: DMSP theo năm 2004–2013 và VIIRS theo tháng 2014–2025',
     'ntl_annual.csv': 'Chuỗi theo năm 2004–2025',
     'ntl_monthly.csv': 'Mọi tháng VIIRS có ảnh, 2013–2025',
-    'ntl_overlap_2013.csv': 'Cặp DMSP–VIIRS năm 2013 dùng để hiệu chỉnh liên kết',
     'nei_annual.csv': 'Chỉ số kinh tế đêm (NEI) theo năm, VIIRS 2014–2025',
     'nei_monthly.csv': 'Chỉ số kinh tế đêm (NEI) theo tháng, VIIRS 2014–2025',
 }
