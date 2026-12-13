@@ -19,9 +19,12 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
   `ntl_annual`. Hồi quy và các cột kinh tế vốn tính lại ngay từ `ntl_annual` + GRDP hiện tại,
   nên `demo_view.economic_view` nay chỉ **ẩn** kết quả lưu sẵn lệch snapshot (cờ
   `saved_result_stale` + cảnh báo), không loại dòng khỏi mẫu. Ảnh mất/đổi vẫn loại như cũ.
-- Moran vẫn báo "snapshot cũ" là đúng: `spatial_run` tính trên bộ cũ; muốn hết phải chạy lại
-  `backend.data.build_spatial` (ghi DB, có sao lưu). `scripts/kiem_hoi_quy.py` in mã snapshot
-  từng bảng và từng lượt Moran để đối chiếu.
+- DB thật không còn `current_dataset` (bảng chỉ số được nạp lại từ CSV chưa có manifest, nên
+  `ntl_annual` không có dòng `demo_provenance`); lượt Moran duy nhất ở bộ `8f7799734c1d`.
+  `spatial_view.read_spatial`: khi DB không có snapshot hiện hành thì hiển thị lượt Moran kèm
+  ghi chú (`note`) nói rõ bộ nào, vẫn kiểm CSV và ảnh nguồn của lượt. Có snapshot mới hơn thì
+  vẫn báo cũ như trước. Muốn đối chiếu trọn vẹn: nạp bộ chỉ số có manifest rồi chạy lại
+  `backend.data.build_spatial`. `scripts/kiem_hoi_quy.py` in mã snapshot từng bảng và lượt Moran.
 
 ## Vừa xong (13/12): bản chạy nhanh VNGISDash_chay_ngay.zip
 

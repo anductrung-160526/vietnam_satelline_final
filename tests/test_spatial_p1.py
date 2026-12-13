@@ -222,3 +222,19 @@ def test_moran_shows_available_years_when_filter_exceeds_saved_run(spatial_fixtu
     # Đọc phần giao năm vẫn phải kiểm chữ ký nguồn, không dùng số đã lỗi thời.
     Path(result['source_signatures'][0]['path']).unlink()
     assert client.get('/api/spatial',params=query).json()['status']=='stale'
+
+
+def test_moran_shown_with_note_when_db_has_no_current_snapshot(spatial_fixture):
+    root,db,report,model=spatial_fixture
+    result=build(root,report,db,2020,2021,99,7,publish=True,area_model=model,expected_count=4)
+    # Nạp lại bảng chỉ số từ CSV chưa có manifest xoá snapshot hiện hành: không có bộ mới hơn.
+    with sqlite3.connect(db) as connection:
+        connection.execute("DELETE FROM demo_schema_meta WHERE key='current_dataset'")
+    client=TestClient(app)
+    data=client.get('/api/spatial?year_start=2020&year_end=2021').json()
+    assert data['status']=='ready' and data['snapshot_id']==result['dataset_id'] and result['dataset_id'][:12] in data['note']
+    csv_response=client.get('/api/spatial/file',params=dict(kind='moran',year_start=2020,year_end=2021,run_id=result['run_id'],expected_snapshot=data['snapshot_id']))
+    assert csv_response.status_code==200
+    # Ảnh nguồn đổi thì vẫn không hiển thị.
+    Path(result['source_signatures'][0]['path']).unlink()
+    assert client.get('/api/spatial?year_start=2020&year_end=2021').json()['status']=='stale'

@@ -26,6 +26,14 @@ def read_spatial(year_start,year_end):
         if reports:
             missing['message']=f'Chưa có kết quả Moran đã lưu trong khoảng {year_start}–{year_end}.'
         if report is None:return missing
+        note=None
+        if snapshot is None:
+            # Bảng chỉ số được nạp lại từ CSV chưa có dataset_manifest nên DB không còn snapshot
+            # hiện hành: không có bộ mới hơn để coi lượt Moran là cũ. Vẫn kiểm CSV và ảnh nguồn
+            # của chính lượt đó, và ghi rõ lượt dựa trên bộ nào.
+            snapshot=report['dataset_id']
+            note=(f'Moran đọc từ lượt đã kiểm chứng trên bộ chỉ số {snapshot[:12]}; ảnh nguồn của lượt còn nguyên. '
+                  'Bảng chỉ số đang mở chưa đăng ký snapshot nên chưa đối chiếu trực tiếp với lượt này.')
         reason=None
         if report.get('version')!=1:reason='Phiên bản P1 không được code hiện tại hỗ trợ; cần cập nhật code.'
         elif report['dataset_id']!=snapshot:reason='Kết quả P1 thuộc snapshot cũ; cần tính lại trên bộ F hiện tại.'
@@ -39,6 +47,6 @@ def read_spatial(year_start,year_end):
         if any(signature_status(record)!='ready' for record in report['files'].values()):
             return dict(status='stale',snapshot_id=snapshot,message='File kết quả P1 đã mất/đổi; cần tính lại.',available_pairs=pairs)
     years=sorted(result_years(report))
-    return dict(report,status='ready',snapshot_id=snapshot,available_pairs=pairs,
+    return dict(report,status='ready',snapshot_id=snapshot,available_pairs=pairs,note=note,
                 available_years=years,missing_years=sorted(requested-set(years)),
                 moran=[r for r in report['moran'] if r['year'] in years])

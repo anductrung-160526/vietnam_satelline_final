@@ -607,7 +607,7 @@ def spatial(year_start: int=Query(2020,ge=2004,le=2025),year_end: int=Query(2024
     result=read_spatial(year_start,year_end)
     if result['status']!='ready':return {k:result[k] for k in ('status','snapshot_id','message','available_pairs') if k in result}
     return dict(status='ready',snapshot_id=result['snapshot_id'],run_id=result['run_id'],
-                available_years=result['available_years'],missing_years=result['missing_years'],
+                available_years=result['available_years'],missing_years=result['missing_years'],note=result.get('note'),
                 moran=[dict(year=r['year'],moran_i=r['moran_i']) for r in result['moran']])
 
 
