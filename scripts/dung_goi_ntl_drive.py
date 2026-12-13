@@ -53,7 +53,7 @@ REPO_DOCS = ['docs/HUONG_DAN_CAP_NHAT.md', 'docs/CHI_SO_KINH_TE_DEM.md']
 # Tệp do các phiên bản trước của script đặt vào gói, nay không thuộc gói nữa.
 OBSOLETE = ['docs/HUONG_DAN_CHAY_APP.md', 'docs/HUONG_DAN_SU_DUNG.md', 'docs/NIGHT_DATA_DICTIONARY.md',
             'docs/BANG_DU_LIEU_THEO_THANG.md', 'docs/XUAT_ANH_DEM_RA_DRIVE.md', 'docs/TINH_TRANG.md',
-            'dashboard/README.md']
+            'dashboard/README.md', 'code/02_extract_L_NE.py']
 # Ứng dụng VNGISDash (dashboard/): mã frontend + backend; kèm vngis.db để chạy được ngay.
 REPO_DASHBOARD = ['frontend', 'backend', 'chay_app.py', 'CHAY_APP.bat', 'Dockerfile.backend']
 DASHBOARD_GUIDE = 'docs/HUONG_DAN_SU_DUNG.md'
