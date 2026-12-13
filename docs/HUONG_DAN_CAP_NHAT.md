@@ -93,8 +93,7 @@ python scripts\dung_goi_ntl_drive.py --dich <thư mục chứa gói> --e-goi E:\
 ```
 
 Công cụ tự động:
-- xuất bản `.xlsx` và `.dta` cho mọi bảng `.csv` mới;
-- cập nhật `metadata/CODEBOOK.csv` và `CODEBOOK.xlsx`;
+- cập nhật `metadata/CODEBOOK.csv`;
 - gom nhật ký tải ảnh (`logs/nhat_ky_tai_anh.csv`) và lỗi khi chạy mã (`logs/loi_xu_ly.csv`);
 - ghi một dòng vào `logs/nhat_ky_cap_nhat.csv`;
 - lập lại `docs/BIEN_BAN_KIEM_TRA_DU_LIEU.md`.

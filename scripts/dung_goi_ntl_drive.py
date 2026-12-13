@@ -204,8 +204,8 @@ Khoá của mọi bảng: mã tỉnh theo danh mục của Cục Thống kê + n
 | `raw_data/NTL/DMSP/` | Ảnh DMSP thô toàn quốc theo năm (`VN_DMSP_<năm>.tif`) |
 | `raw_data/NTL/VIIRS/` | Ảnh VIIRS thô theo tỉnh, theo tháng |
 | `data_intermediate/` | Ảnh đã lọc nhiễu và cắt theo ranh giới tỉnh: `DMSP_ANNUAL/` (theo năm), `VIIRS_MONTHLY/` (theo tháng){', `VIIRS_ANNUAL/` (theo năm)' if annual else ''} |
-| `data_processed/` | Bảng chỉ số, mỗi bảng ở ba định dạng `.csv`, `.xlsx`, `.dta` |
-| `metadata/` | Codebook (`CODEBOOK.xlsx`, `NIGHT_DATA_DICTIONARY.md`), trích dẫn nguồn ảnh, ranh giới tỉnh, vệ tinh DMSP theo năm, tham số hiệu chỉnh |
+| `data_processed/` | Bảng chỉ số dạng `.csv` (UTF-8) |
+| `metadata/` | Codebook (`CODEBOOK.csv`, `NIGHT_DATA_DICTIONARY.md`), trích dẫn nguồn ảnh, ranh giới tỉnh, vệ tinh DMSP theo năm, tham số hiệu chỉnh |
 | `code/` | Script tải ảnh, xử lý ảnh và tính chỉ số (`code/xu_ly_anh/`: bộ tải và xử lý ảnh qua Earth Engine) |
 | `dashboard/` | Ứng dụng VNGISDash và hướng dẫn sử dụng (`HUONG_DAN_SU_DUNG.md`) |
 | `docs/` | Hướng dẫn cập nhật cho các năm sau, biên bản kiểm tra dữ liệu, tài liệu phương pháp |
@@ -216,7 +216,7 @@ Khoá của mọi bảng: mã tỉnh theo danh mục của Cục Thống kê + n
 |---|---|
 {tables}
 
-Ý nghĩa, kiểu dữ liệu và đơn vị từng cột: `metadata/CODEBOOK.xlsx`. Cột đầu tiên của codebook ghi
+Ý nghĩa, kiểu dữ liệu và đơn vị từng cột: `metadata/CODEBOOK.csv`. Cột đầu tiên của codebook ghi
 tên biến theo kế hoạch quản lý dữ liệu (`ma_tinh`, `nam`, `sol_ntl`, `mat_do_ntl`, `thay_doi_ntl`…)
 tương ứng với tên cột trong bảng (`province_code`, `year`, `sol`, `sol_density`, `sol_change_pct`…).
 
@@ -325,7 +325,7 @@ def main(argv=None):
     missing = [n for n in CSV_NAMES if n not in csvs]
     if missing:
         print('  CHƯA TÌM THẤY:', ', '.join(missing), '→ thêm --csv <thư mục chứa chúng>')
-    # Phần bàn giao theo kế hoạch: log, mã xử lý ảnh, xlsx/dta.
+    # Phần bàn giao theo kế hoạch: log, mã xử lý ảnh.
     tai_anh = bg.nhat_ky_tai_anh(a.e_goi) if a.e_goi else []
     loi = bg.loi_xu_ly(a.e_goi.parent / '_control') if a.e_goi and (a.e_goi.parent / '_control').is_dir() else None
     print(f'Nhật ký tải ảnh (logs/nhat_ky_tai_anh.csv): {len(tai_anh)} lượt tải ảnh đêm')
@@ -334,14 +334,10 @@ def main(argv=None):
     ma = bg.ma_xu_ly()
     print(f'Mã tải và xử lý ảnh (code/xu_ly_anh/): {len(ma)} tệp'
           + ('' if ma else ' — KHÔNG lấy được từ nhánh inspriring-newton (cần git và mạng)'))
-    try:
-        import pandas  # noqa: F401
-        import openpyxl  # noqa: F401
-        has_pandas = True
-    except ImportError:
-        has_pandas = False
-        print('  CẢNH BÁO: thiếu thư viện để xuất .xlsx/.dta → chạy: pip install pandas openpyxl')
     old = [pkg / f for f in OBSOLETE if (pkg / f).exists()]
+    # Gói chỉ giữ bảng .csv: bỏ bản .xlsx/.dta do lượt chạy trước sinh ra.
+    old += [p for d in ('data_processed', 'metadata') for p in sorted((pkg / d).glob('*'))
+            if p.suffix.lower() in ('.xlsx', '.dta')]
     if old:
         print(f'Bỏ {len(old)} tệp cũ không còn thuộc gói:', ', '.join(str(p.relative_to(pkg)) for p in old))
     clash = [d for _, d in moves if d.exists()]
@@ -351,9 +347,6 @@ def main(argv=None):
     if not a.apply:
         print('(chưa làm gì; đúng rồi thì chạy lại thêm --apply)')
         return 0
-    if not has_pandas:
-        print('DỪNG: cài pandas và openpyxl trước (pip install pandas openpyxl).')
-        return 1
 
     for sub in ['raw_data/NTL/DMSP', 'raw_data/NTL/VIIRS', 'data_intermediate/DMSP_ANNUAL',
                 'data_intermediate/VIIRS_MONTHLY', 'data_processed', 'metadata', 'code', 'dashboard', 'docs', 'logs']:
@@ -380,18 +373,12 @@ def main(argv=None):
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(data)
     tables = sorted((pkg / 'data_processed').glob('*.csv'))
-    for path in tables:
-        if bg.can_xuat(path):
-            print(f'  xuất .xlsx/.dta: {path.name}', flush=True)
-            bg.xuat_dinh_dang(path)
     headers = {}
     for path in tables:
         with path.open(encoding='utf-8-sig', newline='') as s:
             headers[path.stem] = next(csv.reader(s), [])
     book = bg.codebook(headers)
     bg.ghi_csv(pkg / 'metadata' / 'CODEBOOK.csv', bg.CODEBOOK_HEADER, book)
-    import pandas as pd
-    pd.DataFrame(book, columns=bg.CODEBOOK_HEADER).to_excel(pkg / 'metadata' / 'CODEBOOK.xlsx', index=False, sheet_name='Codebook')
     if a.e_goi:
         bg.ghi_csv(pkg / 'logs' / 'nhat_ky_tai_anh.csv', bg.LOG_HEADER, tai_anh)
     if loi is not None:

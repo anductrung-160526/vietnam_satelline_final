@@ -3,7 +3,6 @@
 Gọi từ dung_goi_ntl_drive.py:
   - logs/: nhật ký tải ảnh (từ logs/nhat_ky_cap_nhat.txt của luồng tải trên ổ E), lỗi khi
     chạy mã (từ _control/<nhánh>/.local_state/state.json), nhật ký cập nhật đúng mẫu mục 5;
-  - data_processed/: bản .xlsx và .dta cho mọi bảng .csv;
   - metadata/: CODEBOOK (tên biến theo kế hoạch → tên cột, nhãn, kiểu, đơn vị);
   - code/xu_ly_anh/: mã tải và xử lý ảnh lấy từ nhánh inspriring-newton;
   - docs/BIEN_BAN_KIEM_TRA_DU_LIEU.md: kiểm tra số liệu thật trong gói.
@@ -131,40 +130,6 @@ def codebook(headers):
         rows.append([TEN_KE_HOACH.get(field, ''), field, label, kind, unit or '—',
                      ', '.join(present.get(field, []))])
     return rows
-
-
-def _labels():
-    from backend.core.chi_so import CODEBOOK
-    return {f: l for f, l, *_ in CODEBOOK}
-
-
-def xuat_dinh_dang(csv_path):
-    """Ghi .xlsx và .dta cạnh tệp .csv. Trả về danh sách tệp đã ghi."""
-    import pandas as pd
-    csv_path = Path(csv_path)
-    frame = pd.read_csv(csv_path, dtype={'province_code': str}, encoding='utf-8-sig', low_memory=False)
-    out = []
-    xlsx = csv_path.with_suffix('.xlsx')
-    frame.to_excel(xlsx, index=False, sheet_name=csv_path.stem[:31])
-    out.append(xlsx)
-    stata = frame.copy()
-    for col in stata.columns:
-        if stata[col].dtype == object:
-            stata[col] = stata[col].fillna('').astype(str)
-    labels = _labels()
-    dta = csv_path.with_suffix('.dta')
-    stata.to_stata(dta, write_index=False, version=118,
-                   variable_labels={c: labels[c][:80] for c in stata.columns if c in labels},
-                   data_label=csv_path.stem[:80])
-    out.append(dta)
-    return out
-
-
-def can_xuat(csv_path):
-    """Chưa có .xlsx/.dta hoặc chúng cũ hơn .csv."""
-    csv_path = Path(csv_path)
-    t = csv_path.stat().st_mtime
-    return any(not p.exists() or p.stat().st_mtime < t for p in (csv_path.with_suffix('.xlsx'), csv_path.with_suffix('.dta')))
 
 
 # --- Mã tải và xử lý ảnh (nhánh inspriring-newton) ---------------------------------

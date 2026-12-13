@@ -16,8 +16,8 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 ## Vừa xong (13/12): gói Drive theo kế hoạch bàn giao bản 16/10
 Đối chiếu `26.10.16_KẾ_HOẠCH_QUẢN_LÝ_DỮ_LIỆU`. Giữ `dashboard/` (người dùng chọn, dù kế hoạch mới
 không liệt kê). `scripts/dung_goi_ntl_drive.py` + `scripts/goi_ban_giao.py` nay dựng thêm:
-- `data_processed/*.xlsx`, `*.dta` (cần `pandas`, `openpyxl` trên máy đóng gói);
-- `metadata/CODEBOOK.csv/.xlsx` (cột đầu: tên biến theo kế hoạch `ma_tinh`, `sol_ntl`… → tên cột thật),
+- chỉ bảng `.csv` (người dùng chốt 13/12: không xuất .xlsx/.dta dù kế hoạch ghi; bản cũ bị xoá khi --apply);
+- `metadata/CODEBOOK.csv` (cột đầu: tên biến theo kế hoạch `ma_tinh`, `sol_ntl`… → tên cột thật),
   `metadata/TRICH_DAN_NGUON_ANH.md`;
 - `code/xu_ly_anh/`: `task_pipeline`, `province_pipeline`, `pipeline_core` lấy bằng `git archive`
   từ `origin/inspriring-newton` (bỏ `.md`, xoá `drive_root_id`); `code/research/nei/` giữ đường dẫn;

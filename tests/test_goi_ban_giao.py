@@ -1,10 +1,8 @@
-"""Gói bàn giao theo kế hoạch quản lý dữ liệu: log, codebook, xlsx/dta, biên bản kiểm tra."""
+"""Gói bàn giao theo kế hoạch quản lý dữ liệu: log, codebook, biên bản kiểm tra, chỉ bảng CSV."""
 import csv
 import json
 import sys
 from pathlib import Path
-
-import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
 import goi_ban_giao as bg  # noqa: E402
@@ -63,22 +61,6 @@ def test_update_log_uses_plan_header_and_fixes_old_file(tmp_path):
     rows = _read(log)
     assert rows[0] == bg.LOG_HEADER
     assert rows[1][2] == 'VIIRS' and rows[2] == ['13/12/2026', 'A', 'DMSP', 'Sắp xếp']
-
-
-def test_xlsx_and_dta_keep_codes_and_labels(tmp_path):
-    path = tmp_path / 'ntl_annual.csv'
-    _csv(path, ['province_code', 'province_name', 'year', 'source', 'sol', 'note'],
-         [['01', 'Hà Nội', 2010, 'DMSP', 12.5, ''], ['02', 'Hà Giang', 2010, 'DMSP', '', 'x']])
-    assert bg.can_xuat(path)
-    bg.xuat_dinh_dang(path)
-    assert not bg.can_xuat(path)
-    excel = pd.read_excel(path.with_suffix('.xlsx'), dtype={'province_code': str})
-    assert list(excel['province_code']) == ['01', '02']
-    with pd.io.stata.StataReader(path.with_suffix('.dta')) as reader:
-        labels = reader.variable_labels()
-        stata = reader.read()
-    assert list(stata['province_code']) == ['01', '02'] and pd.isna(stata['sol'][1])
-    assert labels['sol'].startswith('Tổng ánh sáng đêm')
 
 
 def test_codebook_maps_plan_names_to_columns():
@@ -146,16 +128,20 @@ def test_full_package_matches_plan(tmp_path, monkeypatch):
     stale = dich / 'VN_NTL_Panel_2004_2025' / 'docs' / 'TINH_TRANG.md'
     stale.parent.mkdir(parents=True)
     stale.write_text('cũ', encoding='utf-8')
+    old_xlsx = dich / 'VN_NTL_Panel_2004_2025' / 'data_processed' / 'ntl_annual.xlsx'
+    old_xlsx.parent.mkdir(parents=True)
+    old_xlsx.write_bytes(b'x')
     assert dg.main(['--dich', str(dich), '--e-goi', str(e), '--db', str(db), '--nguoi', 'Người A', '--boundaries', str(geo), '--apply']) == 0
     pkg = dich / 'VN_NTL_Panel_2004_2025'
-    for rel in ['README.md', 'data_processed/ntl_annual.xlsx', 'data_processed/ntl_annual.dta',
-                'metadata/CODEBOOK.csv', 'metadata/CODEBOOK.xlsx', 'metadata/TRICH_DAN_NGUON_ANH.md',
+    for rel in ['README.md', 'data_processed/ntl_annual.csv',
+                'metadata/CODEBOOK.csv', 'metadata/TRICH_DAN_NGUON_ANH.md',
                 'code/xu_ly_anh/task_pipeline/local.py', 'code/research/nei/02_extract_L_NE.py',
                 'docs/HUONG_DAN_CAP_NHAT.md', 'docs/BIEN_BAN_KIEM_TRA_DU_LIEU.md',
                 'dashboard/HUONG_DAN_SU_DUNG.md', 'data_intermediate/VIIRS_ANNUAL/01_Ha_Noi/01_VIIRS_2020_annual.tif',
                 'logs/nhat_ky_tai_anh.csv', 'logs/loi_xu_ly.csv', 'logs/nhat_ky_cap_nhat.csv']:
         assert (pkg / rel).is_file(), rel
-    assert not stale.exists()
+    assert not stale.exists() and not old_xlsx.exists()
+    assert not list(pkg.rglob('*.xlsx')) and not list(pkg.rglob('*.dta'))
     assert _read(pkg / 'logs' / 'nhat_ky_cap_nhat.csv')[0] == bg.LOG_HEADER
     assert _read(pkg / 'logs' / 'nhat_ky_cap_nhat.csv')[1][2] == 'VIIRS'
     assert len(_read(pkg / 'logs' / 'loi_xu_ly.csv')) == 2
