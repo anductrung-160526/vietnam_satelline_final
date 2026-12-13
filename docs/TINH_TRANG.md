@@ -1,4 +1,4 @@
-# Tình trạng dự án — cập nhật 11/12/2026
+# Tình trạng dự án — cập nhật 13/12/2026
 
 Tệp này cố ý NGẮN. Nó để một phiên làm việc mới đọc trong vài giây rồi bắt tay ngay,
 không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
@@ -12,6 +12,16 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
 - 240 test pass (07/12, gồm 40 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
+
+## Vừa xong (13/12): bản chạy nhanh VNGISDash_chay_ngay.zip
+
+`scripts/dong_goi_chay_ngay.py --dich E:\chay_ngay [--apply]`: một tệp zip gồm Python 3.12 nhúng
++ thư viện (bánh xe win_amd64, ~0,2 GB), mã app, vngis.db đã trỏ vào `du_lieu_app/<mã 8 ký tự>/`
+(chỉ tệp db đọc, đường dẫn ngắn). Nhận: giải nén vào `D:\NTL\`, nhấp đúp `VNGISDash\CHAY_APP.bat`.
+`doi_goc` giờ ưu tiên tệp trong gói và coi tham chiếu ra ngoài gói (khi gói có `du_lieu_app/`) là
+phải đổi, nên thử ngay trên máy đóng gói vẫn đúng nghĩa. Test zip (máy khác/chính máy) qua; Python
+nhúng + import thư viện CHƯA chạy thử trên Windows (script tự thử khi chạy trên Windows).
+Gói dữ liệu đầy đủ VN_NTL_Panel_2004_2025 vẫn giữ; `dashboard/CHAY_APP.bat` trong đó cần Python sẵn.
 
 ## Vừa xong (11/12): gói Drive chạy được ngay trên máy khác
 

@@ -128,12 +128,16 @@ def _chu_ky_con_dung(sig, path):
     return stat.st_size == sig['size'] and stat.st_mtime_ns == sig['mtime_ns']
 
 
-def can_doi(connection):
-    """Có tham chiếu nào trỏ tới tệp không còn, hoặc chữ ký đã lệch không? (nhanh, không băm)"""
+def can_doi(connection, goi=None):
+    """Có tham chiếu nào trỏ tới tệp không còn, hoặc chữ ký đã lệch không? (nhanh, không băm)
+
+    Cho goi thì tham chiếu ra NGOÀI gói cũng tính là lệch: app chạy từ gói phải đọc tệp của gói."""
     lech = []
 
     def gap(path, sig):
-        if sig is not None:
+        if goi is not None and not (_WINDOWS.match(path) and os.name != 'nt') and not _trong(path, goi):
+            lech.append(path)
+        elif sig is not None:
             if not _chu_ky_con_dung(sig, path):
                 lech.append(path)
         elif not os.path.exists(path):
@@ -198,31 +202,49 @@ def _tu_thu_muc(old, mapping):
     return None
 
 
+def _trong(path, goi):
+    try:
+        return Path(path).resolve().is_relative_to(goi)
+    except OSError:
+        return False
+
+
 def lap_ban_do(refs, goi, kiem_bam=True):
-    """(ánh xạ {cũ: mới}, {cũ: lý do không tìm được}). Đường dẫn còn nguyên trên máy này cũng được kiểm."""
+    """(ánh xạ {cũ: mới}, {cũ: lý do không tìm được}).
+
+    Ưu tiên tệp TRONG gói: đường dẫn cũ còn tồn tại ở chỗ khác trên máy này (vd. thử gói
+    ngay trên máy đóng gói) thì vẫn trỏ vào gói, chỉ dùng chỗ cũ khi gói không có."""
+    goi = Path(goi).resolve()
     index, cache = chi_muc(goi), {}
-    mapping, missing = {}, {}
+    mapping, missing, dirs_out = {}, {}, []
+
+    def hop_le(path, info):
+        return path.is_file() and ('sha256' not in info or _bam(path, cache) == info['sha256'])
+
     for old, info in sorted(refs.items()):
         info = info if kiem_bam else {k: v for k, v in info.items() if k != 'sha256'}
         here = Path(old) if not _WINDOWS.match(old) or os.name == 'nt' else None
-        if here is not None and here.is_file() and (
-                'sha256' not in info or _bam(here, cache) == info['sha256']):
-            mapping[old] = here.resolve()
-            continue
         if here is not None and here.is_dir():
+            if not _trong(here, goi):
+                dirs_out.append(old)
+            continue
+        if here is not None and _trong(here, goi) and hop_le(here, info):
+            mapping[old] = here.resolve()
             continue
         found, reason = tim_tep(old, info, index, cache)
         if found is not None:
             mapping[old] = found
+        elif here is not None and hop_le(here, info):
+            mapping[old] = here.resolve()
         else:
             missing[old] = reason
-    for old in list(missing):
+    for old in list(missing) + dirs_out:
         if not cac_phan(old) or '.' in cac_phan(old)[-1]:
             continue
-        folder = _tu_thu_muc(old, mapping)
+        folder = _tu_thu_muc(old, {k: v for k, v in mapping.items() if _trong(v, goi)} or mapping)
         if folder is not None and folder.is_dir():
             mapping[old] = folder.resolve()
-            del missing[old]
+            missing.pop(old, None)
     return mapping, missing
 
 
@@ -270,8 +292,9 @@ def run(db=DEFAULT_DB, goi=None, kiem_bam=True, thu=False, log=print):
     if not db.is_file():
         raise FileNotFoundError(f'Không thấy cơ sở dữ liệu {db}')
     goi = Path(goi or db.resolve().parents[3]).resolve()
+    la_goi = (goi / 'du_lieu_app').is_dir() or (goi / 'dashboard' / 'du_lieu_app').is_dir()
     with sqlite3.connect(db) as connection:
-        lech = can_doi(connection)
+        lech = can_doi(connection, goi if la_goi else None)
         if not lech:
             return dict(changed=0, mapped=0, missing={}, goi=str(goi))
         log(f'{len(lech)} đường dẫn trong {db.name} không khớp máy này; tìm lại trong {goi} ...')

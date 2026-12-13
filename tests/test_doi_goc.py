@@ -137,3 +137,31 @@ def test_packing_copies_files_the_db_needs(integrated, tmp_path, monkeypatch):
     assert files and all(Path(p).is_relative_to(pkg.resolve()) for p in files)
     monkeypatch.setenv('VNGIS_DB', str(app_db))
     assert probe(TestClient(app)) == before
+
+
+@pytest.mark.parametrize('xoa_goc', [True, False])
+def test_zip_chay_ngay_runs_from_extracted_copy(integrated, tmp_path, monkeypatch, xoa_goc):
+    """dong_goi_chay_ngay: một zip; giải nén ở chỗ khác, app đọc đúng tệp TRONG bản giải nén."""
+    import zipfile
+    from dong_goi_chay_ngay import main as dong_goi
+    db, *_ = integrated
+    before = probe(TestClient(app))
+    work = tmp_path.parent / (tmp_path.name + '_chay_ngay')
+    assert dong_goi(['--dich', str(work), '--db', str(db), '--khong-python', '--apply']) == 0
+    out = tmp_path.parent / (tmp_path.name + '_may_co')
+    with zipfile.ZipFile(work / 'VNGISDash_chay_ngay.zip') as z:
+        z.extractall(out)
+    goi = out / 'VNGISDash'
+    assert (goi / 'CHAY_APP.bat').read_bytes().count(b'\r\n') > 3
+    if xoa_goc:  # máy của cô: không có dữ liệu gốc, không có bản dựng
+        shutil.rmtree(tmp_path)
+        shutil.rmtree(work)
+    app_db = goi / 'app' / 'backend' / 'data' / 'vngis.db'
+    result = doi_goc.run(app_db, goi, log=lambda *a: None)
+    assert result['changed'] > 0 and not result['missing']
+    with sqlite3.connect(app_db) as connection:
+        refs = doi_goc.tham_chieu(connection)
+    assert refs and all(Path(p).resolve().is_relative_to(goi.resolve()) for p in refs)
+    monkeypatch.setenv('VNGIS_DB', str(app_db))
+    assert probe(TestClient(app)) == before
+    assert doi_goc.run(app_db, goi, log=lambda *a: None)['changed'] == 0  # lần sau bật ngay
