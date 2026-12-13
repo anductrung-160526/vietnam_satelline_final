@@ -1,6 +1,6 @@
 """Bảng chính thức nei_annual: nạp, API, màn kinh tế, Export.
 
-Theo docs/PROMPT_DUA_NEI_CHINH_THUC.md: đúng 11 cột, không trả các trường đã loại khỏi
+Theo CLAUDE.md (mục NEI): đúng 11 cột, không trả các trường đã loại khỏi
 app, không cảnh báo NEI, bảng rỗng hoặc chưa có thì app vẫn chạy.
 """
 import csv

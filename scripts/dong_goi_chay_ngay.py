@@ -49,16 +49,19 @@ echo Trinh duyet se tu mo http://localhost:8000 . Tat: dong cua so nay.
 pause
 '''
 
-README = '''VNGISDash - chay ngay
+README = '''VNGISDash - Ứng dụng ánh sáng ban đêm và kinh tế đêm 63 tỉnh, thành phố Việt Nam
 
-1. Giai nen VNGISDash_chay_ngay.zip vao duong dan NGAN, vi du D:\\NTL\\
-   (khong giai nen sau trong Downloads; khong de trong OneDrive).
-2. Vao thu muc VNGISDash, nhap dup CHAY_APP.bat.
-3. Trinh duyet tu mo http://localhost:8000 . Lan dau mat 2-4 phut (giai nen + kiem du lieu).
-   Can trong khoang 6 GB tren o dia.
+CÁCH MỞ ỨNG DỤNG
+1. Bấm đúp vào tệp CHAY_APP.bat trong thư mục này.
+2. Một cửa sổ màu đen hiện ra. Giữ cửa sổ này mở trong khi dùng ứng dụng.
+3. Trình duyệt tự mở trang VNGISDash (địa chỉ http://localhost:8000).
+   Lần mở đầu tiên mất khoảng 2-4 phút; các lần sau chỉ vài giây.
 
-Neu Windows hien "Windows protected your PC": bam "More info" -> "Run anyway".
-Tat ung dung: dong cua so den.
+Nếu Windows hiện "Windows protected your PC": bấm More info, rồi bấm Run anyway.
+Tắt ứng dụng: đóng cửa sổ màu đen.
+
+Hướng dẫn sử dụng chi tiết: mở tệp HUONG_DAN_SU_DUNG.md bằng Notepad
+(bấm chuột phải vào tệp, chọn Open with, chọn Notepad).
 '''
 
 
@@ -213,7 +216,8 @@ def main(argv=None):
     db = stage / 'app' / 'backend' / 'data' / 'vngis.db'
     copy_db(a.db, db)
     (stage / 'CHAY_APP.bat').write_text(BAT, encoding='ascii', newline='\r\n')
-    (stage / 'DOC_TRUOC.txt').write_text(README, encoding='ascii', newline='\r\n')
+    (stage / 'DOC_TRUOC.txt').write_text(README, encoding='utf-8-sig', newline='\r\n')
+    shutil.copy2(ROOT / 'docs' / 'HUONG_DAN_SU_DUNG.md', stage / 'HUONG_DAN_SU_DUNG.md')
 
     print(f'2/4 Chép {len(files)} tệp dữ liệu', flush=True)
     mapping = {}

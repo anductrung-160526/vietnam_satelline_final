@@ -13,6 +13,15 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - 240 test pass (07/12, gồm 40 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
+## Vừa xong (13/12): dọn tài liệu, hướng dẫn sử dụng
+- Hướng dẫn cho người dùng: `docs/HUONG_DAN_SU_DUNG.md` (thay `HUONG_DAN_CHAY_APP.md`). Được
+  chép vào gói Drive (`docs/`) và vào gốc `VNGISDash_chay_ngay.zip`; `DOC_TRUOC.txt` của bản
+  chạy nhanh nay tiếng Việt có dấu (UTF-8). Sửa giao diện thì sửa hướng dẫn theo.
+- Đã xoá ghi chú làm việc: các `docs/PROMPT_*.md`, `KE_HOACH_DEMO`, `CHUAN_BI_DEMO_PHAN_A`,
+  `KET_QUA_SAU_SUA_V9`, `GIAO_DIEN_HOI_QUY_VA_MORAN`, `KHOI_PHUC_DATABASE_DEMO` (còn trong lịch
+  sử git). Gói Drive không còn kèm `TINH_TRANG.md`.
+- Màn Chỉ số đêm: ô tỉnh không còn tick sẵn (trước đó hiện tick nhưng thực ra chưa chọn).
+
 ## Vừa xong (13/12): hồi quy ánh sáng–GRDP n = 0
 - Trên DB thật, cả 630 tỉnh–năm 2015–2024 bị loại với lý do "Ảnh và kết quả kinh tế không
   cùng snapshot": dòng `night_economy` trong `demo_provenance` mang mã snapshot khác dòng
@@ -58,7 +67,7 @@ Bảng `cog_image` đang rỗng nên bản đồ nền vẫn trống cho tới k
 
 ## Vừa xong (07/12): đưa NEI vào dữ liệu chính thức — mã xong, CHƯA chạy trên dữ liệu thật
 
-Theo `docs/PROMPT_DUA_NEI_CHINH_THUC.md`. Mã nằm ở nhánh `claude/exciting-hypatia-rer7m8`
+Kế hoạch gốc (đã xoá khỏi docs/, còn trong lịch sử git). Mã nằm ở nhánh `claude/exciting-hypatia-rer7m8`
 (tách từ `night-app`, gộp vào `night-app` là fast-forward).
 - `research/nei/02_extract_L_NE.py --official`: cố định strict + OLS, đủ 63 tỉnh × 2014–2025,
   từ chối chạy thử và tệp POI cũ; ghi `data_processed/nei_annual.csv` (11 cột) +
@@ -84,7 +93,7 @@ Còn treo — bạn chạy trên máy Windows:
 ## Trước đó (06/12): mã thực nghiệm tách ánh sáng kinh tế đêm (NEI)
 
 `research/nei/01_fetch_data_config.py` và `research/nei/02_extract_L_NE.py`, test ở
-`tests/test_nei_fetch.py`, `tests/test_nei_extract.py`. Sửa theo `docs/PROMPT_SUA_NEI.md`.
+`tests/test_nei_fetch.py`, `tests/test_nei_extract.py`. Sửa theo bản rà soát 06/12 (lịch sử git).
 **Thực nghiệm, không vào bảng chính thức**; ghi ra `data_processed/experimental_nei/`.
 
 Quyết định của người dùng (06/12):
@@ -119,7 +128,7 @@ Quyết định của người dùng (06/12):
   không cảnh báo; R² 0,65–0,68 mọi năm; 34–38 ô ngoại suy; năm 2021 có 6 tỉnh NEI = 0;
   NEI 2021 cao nhất Đà Nẵng 6,2%, Khánh Hòa 4,7%, Lâm Đồng 3,8%; Hà Nội 0,9%, TP.HCM 2,1%.
 
-**Quyết định đưa NEI vào chính thức (07/12)** — kế hoạch ở `docs/PROMPT_DUA_NEI_CHINH_THUC.md`,
+**Quyết định đưa NEI vào chính thức (07/12)** — kế hoạch gốc trong lịch sử git,
 chưa thực hiện: bộ POI `strict`; mô hình `ols` (chưa chạy `rf`); dân số tạm theo WorldPop
 2020; công bố chuỗi NEI theo năm, không gắn cảnh báo trên app; không đưa kết quả COVID;
 không sửa chỉ số COVID; không truy nguyên tổng độ sáng cả nước nhảy.

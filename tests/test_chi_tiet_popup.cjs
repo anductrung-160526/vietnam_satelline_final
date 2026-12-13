@@ -82,6 +82,7 @@ const server = http.createServer((request, response) => {
     assert.match(await page.locator('#context-summary').innerText(), /Chọn tỉnh và năm/);
     assert.match(await page.locator('#canh-bao-bang').innerText(), /Chọn tỉnh, chỉ số và mốc thời gian/);
     assert.equal(await page.locator('#ds-chiso input:checked').count(), 0);
+    assert.equal(await page.locator('#ds-tinh input:checked').count(), 0);
     await page.locator('#context-province').selectOption('01');
     await page.locator('#context-year').selectOption('2024');
     await page.waitForFunction(() => document.getElementById('context-summary').textContent.includes('Hà Nội · 2024'));

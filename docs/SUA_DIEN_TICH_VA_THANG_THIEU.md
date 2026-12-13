@@ -1,6 +1,6 @@
 # Sửa diện tích giao biên và kiểm tra/phục hồi ảnh tháng
 
-**Đã nhận kết quả Windows ngày 22/11:** published=true, độ phủ vượt 100% đã về 0; 57 tháng thiếu thuộc loại raw không có quan sát sạch mây hợp lệ, không có ảnh bị lỗi FILTER cần sửa. Chi tiết: [KET_QUA_SAU_SUA_V9.md](KET_QUA_SAU_SUA_V9.md). Không cần chạy lại toàn workflow chỉ để tạo lại báo cáo này.
+**Đã nhận kết quả Windows ngày 22/11:** published=true, độ phủ vượt 100% đã về 0; 57 tháng thiếu thuộc loại raw không có quan sát sạch mây hợp lệ, không có ảnh bị lỗi FILTER cần sửa. Không cần chạy lại toàn workflow chỉ để tạo lại báo cáo này.
 
 Bản cập nhật STATS_VERSION=9; phân lớp `viirs_brightness_classes_v3_fractional`. Đây là cách chạy mới sau khi đã nhận kết quả D v2 có tỷ lệ vượt 100% và 57 ảnh tháng rỗng. Các báo cáo cũ được giữ làm bằng chứng trước sửa, không sửa tay số liệu hoặc cắt tỷ lệ về 100%.
 

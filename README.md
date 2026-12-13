@@ -3,6 +3,8 @@
 Nguyên mẫu web đọc chỉ số ánh sáng ban đêm của **63 tỉnh Việt Nam trước sáp nhập,
 2004–2025**, và ước lượng hệ số co giãn ánh sáng–GRDP.
 
+**Người dùng:** cài đặt và cách dùng ứng dụng ở `docs/HUONG_DAN_SU_DUNG.md`.
+
 Nhánh `night-app` chứa ứng dụng và bước tính lại chỉ số từ ảnh tỉnh đã lọc.
 Xem `docs/NIGHT_DATA_DICTIONARY.md` và `backend/data/calculate_ntl.py`.
 Luồng tải ảnh từ Earth Engine, bộ xử lý đầy đủ và công cụ chẩn đoán dữ liệu

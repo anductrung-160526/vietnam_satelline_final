@@ -1,7 +1,7 @@
 """Shared configuration and offline PBF extraction for 63 old Vietnamese provinces.
 
 Experimental research code for the night-economy index (NEI), not official app data.
-See docs/PROMPT_SUA_NEI.md for the list of issues this version fixes.
+Method: docs/CHI_SO_KINH_TE_DEM.md.
 """
 import json
 import os

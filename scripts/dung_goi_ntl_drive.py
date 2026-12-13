@@ -46,8 +46,8 @@ _DMSP = re.compile(r'^(VN|\d{2})_DMSP_(\d{4})(?:_(F\d{2}))?(?:-\d+-\d+)?\.tif$',
 CSV_NAMES = ['ntl_panel.csv', 'ntl_annual.csv', 'ntl_monthly.csv', 'ntl_overlap_2013.csv',
              'nei_annual.csv', 'nei_monthly.csv']
 REPO_METADATA = ['backend/data/provinces.geojson', 'docs/NIGHT_DATA_DICTIONARY.md']
-REPO_DOCS = ['docs/HUONG_DAN_CHAY_APP.md', 'docs/NIGHT_DATA_DICTIONARY.md', 'docs/CHI_SO_KINH_TE_DEM.md', 'docs/BANG_DU_LIEU_THEO_THANG.md',
-             'docs/XUAT_ANH_DEM_RA_DRIVE.md', 'docs/TINH_TRANG.md']
+REPO_DOCS = ['docs/HUONG_DAN_SU_DUNG.md', 'docs/NIGHT_DATA_DICTIONARY.md', 'docs/CHI_SO_KINH_TE_DEM.md', 'docs/BANG_DU_LIEU_THEO_THANG.md',
+             'docs/XUAT_ANH_DEM_RA_DRIVE.md']
 # Ứng dụng VNGISDash (dashboard/): mã frontend + backend; kèm vngis.db để chạy được ngay.
 REPO_DASHBOARD = ['frontend', 'backend', 'chay_app.py', 'CHAY_APP.bat', 'Dockerfile.backend', 'README.md']
 SKIP_DIRS = {'__pycache__', '.venv', '.pytest_cache', 'ranh_gioi'}
@@ -193,19 +193,12 @@ Cập nhật: {dt.date.today():%d/%m/%Y}
 | `docs/` | Tài liệu mô tả bộ dữ liệu và phương pháp |
 | `logs/` | Nhật ký cập nhật |
 
-## Chạy ứng dụng ngay sau khi tải gói
-Cần Python 3.10 trở lên. Tải **cả thư mục** gói về (không chỉ `dashboard/`), giải nén vào đường dẫn ngắn
-(ví dụ `D:\\NTL\\`). **Windows: nhấp đúp `dashboard\\CHAY_APP.bat`** (lần đầu tự cài thư viện, cần Internet).
-Cách gõ lệnh tương đương:
+## Ứng dụng VNGISDash
+Cách nhanh nhất: tải tệp `VNGISDash_chay_ngay.zip` cùng thư mục Drive, giải nén và bấm đúp `CHAY_APP.bat`
+(không cần cài đặt gì). Để chạy từ bộ dữ liệu đầy đủ này: cài Python 3.12, giải nén toàn bộ gói vào một
+thư mục ngắn (ví dụ `D:\\NTL\\`) và bấm đúp `dashboard\\CHAY_APP.bat`.
 
-```
-cd {PACKAGE}/dashboard
-pip install -r backend/requirements.txt
-python chay_app.py
-```
-
-Mở http://localhost:8000. Hướng dẫn đầy đủ (cài Python, xử lý lỗi): `docs/HUONG_DAN_CHAY_APP.md`. Lần chạy đầu, `chay_app.py` đổi đường dẫn trong `vngis.db` sang thư mục
-gói trên máy này và đối chiếu SHA-256 từng tệp (có thể mất vài phút); các lần sau bật ngay.
+Hướng dẫn từng bước: `docs/HUONG_DAN_SU_DUNG.md`.
 
 ## Bảng chỉ số
 {tables}

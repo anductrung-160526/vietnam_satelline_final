@@ -413,7 +413,7 @@ function congCu(id, goi){
 
 function dsTinhLoc(){
   const li = danhSachTinh.map(t =>
-    `<li><label><input type="checkbox" data-tinh="${t.province_code}" checked>`
+    `<li><label><input type="checkbox" data-tinh="${t.province_code}"${chon.tinh.has(t.province_code)?' checked':''}>`
     + `<span>${thoat(t.province_name)}</span></label></li>`).join('');
   return congCu('tinh', 'tìm tỉnh…') + `<ul class="ds" id="ds-tinh">${li}</ul>`;
 }

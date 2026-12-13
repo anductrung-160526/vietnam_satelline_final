@@ -806,7 +806,7 @@ OFFICIAL_CSV = ROOT / "data_processed" / "nei_annual.csv"
 OFFICIAL_METADATA = ROOT / "data_processed" / "metadata" / "nei_method.json"
 OFFICIAL_MONTHLY_CSV = ROOT / "data_processed" / "nei_monthly.csv"
 OFFICIAL_MONTHLY_METADATA = ROOT / "data_processed" / "metadata" / "nei_monthly_method.json"
-# Exactly these columns reach the app (docs/PROMPT_DUA_NEI_CHINH_THUC.md, phần 2).
+# Exactly these columns reach the app (docs/CHI_SO_KINH_TE_DEM.md).
 # The denominator (sum of 500 m cell NTL) is NOT one of them: the app shows sol only.
 OFFICIAL_COLUMNS = ["province_code", "province_name", "year", "month", "period", "frequency",
                     "source", "area_km2", "l_res_road", "l_ne", "nei_pct"]
