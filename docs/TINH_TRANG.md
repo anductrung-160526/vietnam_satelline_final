@@ -13,6 +13,12 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - 240 test pass (07/12, gồm 40 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
+## Vừa xong (13/12): bỏ Moran khỏi app, bỏ overlap khỏi gói
+- Người dùng yêu cầu: gỡ mục "Tự tương quan không gian · Moran's I" khỏi tab Phân tích định lượng
+  (xoá `frontend/spatial.js`, khối HTML/CSS và lời gọi trong `demo.js`). API `/api/spatial` và
+  `build_spatial` vẫn giữ trong backend, không giao diện nào gọi.
+- `ntl_overlap_2013.csv` không vào `data_processed/` của gói (vẫn do `calculate_ntl` ghi, app không đọc).
+
 ## Vừa xong (13/12): gói Drive theo kế hoạch bàn giao bản 16/10
 Đối chiếu `26.10.16_KẾ_HOẠCH_QUẢN_LÝ_DỮ_LIỆU`. Giữ `dashboard/` (người dùng chọn, dù kế hoạch mới
 không liệt kê). `scripts/dung_goi_ntl_drive.py` + `scripts/goi_ban_giao.py` nay dựng thêm:

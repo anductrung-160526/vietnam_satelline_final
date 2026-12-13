@@ -18,7 +18,6 @@ function checkDemoSnapshot(data){
   if(demoSnapshotChanged || (demoSnapshotInitialized && id!==demoSnapshotId)){
     demoSnapshotChanged=true;demoDetails=null;
     if(typeof invalidateWideTable==='function')invalidateWideTable();
-    if(typeof invalidateSpatial==='function')invalidateSpatial();
     $('class-summary').innerHTML='';$('nut-tai-anh').disabled=true;
     const message='Bộ dữ liệu đã được cập nhật. Tải lại trang để đồng bộ bản đồ, bảng và biểu đồ.';
     let banner=$('snapshot-warning');
@@ -127,7 +126,7 @@ function veChiTiet(){
       + '</tbody></table>';
   }
   if(kinhTe)
-    html += '<p class="nho">GRDP chỉ có ở dòng theo năm. Hồi quy ánh sáng–GRDP và Moran’s I nằm ở màn "Chỉ số kinh tế đêm".</p>';
+    html += '<p class="nho">GRDP chỉ có ở dòng theo năm. Hồi quy ánh sáng–GRDP nằm ở màn "Chỉ số kinh tế đêm".</p>';
   than.innerHTML = html;
 }
 async function applySharedContext(code, year, month, fromPanel=false){
@@ -311,7 +310,6 @@ function selectEconomyView(view){
   if(view==='analysis'){
     if(!economyChart && economyChartRenderer)economyChartRenderer();
     requestAnimationFrame(()=>economyChart?.resize());
-    if(!$('spatial-results').textContent && $('economy-analysis-results').textContent)refreshSpatial();
   }
 }
 function economyRange(){return [Number($('economy-start').value),Number($('economy-end').value)];}
@@ -347,12 +345,10 @@ async function dungManKinhTe(){
   economyChartRenderer=null;
   $('economy-data-results').innerHTML='';$('economy-analysis-results').innerHTML='';
   if(!economyChosen()){
-    invalidateSpatial();
     $('economy-results').innerHTML='<p class="empty-state">Chọn <b>từ năm</b>, <b>đến năm</b> và <b>phạm vi phân tích</b> ở cột bên trái để xem.</p>';
     return;
   }
   $('economy-results').innerHTML='<p>Đang đọc dữ liệu kinh tế đêm…</p>';
-  invalidateSpatial();
   if(first>last){$('economy-results').textContent='Năm bắt đầu phải nhỏ hơn hoặc bằng năm kết thúc.';return;}
   const params=new URLSearchParams({nam_tu:first,nam_den:last,price_basis:basis,thang:0,view_frequency:$('economy-frequency').value});
   if(code)params.set('province_code',code);

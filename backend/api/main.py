@@ -37,7 +37,7 @@ def _code(province_code: str) -> str:
     return code
 
 
-GIAO_DIEN = ('index.html', 'style.css', 'app.js', 'demo.js', 'spatial.js', 'data-table.js')
+GIAO_DIEN = ('index.html', 'style.css', 'app.js', 'demo.js', 'data-table.js')
 
 
 def _bam(du_lieu):

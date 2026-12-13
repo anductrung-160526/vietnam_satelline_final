@@ -156,8 +156,6 @@ Chỉ số kinh tế đêm có từ năm 2014 đến 2025. GRDP chỉ có theo n
 - **Biểu đồ phân tán và đường hồi quy** giữa tổng ánh sáng ban đêm và GRDP (dạng logarit).
   Hệ số **β** cho biết khi ánh sáng tăng 1% thì GRDP thay đổi khoảng β%. **n** là số cặp
   tỉnh–năm dùng để ước lượng.
-- **Moran's I** đo mức độ các tỉnh sáng nằm gần nhau trên bản đồ. Giá trị dương cho thấy các
-  tỉnh có mức sáng tương tự có xu hướng nằm cạnh nhau. Kết quả có cho các năm 2020–2024.
 
 Hồi quy chỉ dùng số liệu ảnh VIIRS (từ 2014), các năm có đủ GRDP ở cả hai cơ sở giá.
 
