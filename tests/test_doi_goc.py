@@ -140,19 +140,23 @@ def test_packing_copies_files_the_db_needs(integrated, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('xoa_goc', [True, False])
-def test_zip_chay_ngay_runs_from_extracted_copy(integrated, tmp_path, monkeypatch, xoa_goc):
+def test_zip_chay_ngay_runs_from_extracted_copy(integrated, tmp_path, tmp_path_factory, monkeypatch, xoa_goc):
     """dong_goi_chay_ngay: một zip; giải nén ở chỗ khác, app đọc đúng tệp TRONG bản giải nén."""
     import zipfile
     from dong_goi_chay_ngay import main as dong_goi
     db, *_ = integrated
     before = probe(TestClient(app))
-    work = tmp_path.parent / (tmp_path.name + '_chay_ngay')
+    work = tmp_path_factory.mktemp('chay_ngay')
     assert dong_goi(['--dich', str(work), '--db', str(db), '--khong-python', '--apply']) == 0
-    out = tmp_path.parent / (tmp_path.name + '_may_co')
+    out = tmp_path_factory.mktemp('may_co')
     with zipfile.ZipFile(work / 'VNGISDash_chay_ngay.zip') as z:
         z.extractall(out)
     goi = out / 'VNGISDash'
     assert (goi / 'CHAY_APP.bat').read_bytes().count(b'\r\n') > 3
+    assert not (goi / 'du_lieu_app').exists()  # zip ngoài ít tệp; dữ liệu nằm trong du_lieu.zip
+    from chay_app import giai_nen
+    assert giai_nen(goi) > 0 and not (goi / 'du_lieu.zip').exists()
+    assert giai_nen(goi) == 0
     if xoa_goc:  # máy của cô: không có dữ liệu gốc, không có bản dựng
         shutil.rmtree(tmp_path)
         shutil.rmtree(work)

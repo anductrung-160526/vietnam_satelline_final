@@ -22,6 +22,26 @@ def thu_muc_goi():
     return HERE.parent if (HERE.parent / 'data_processed').is_dir() else HERE
 
 
+def giai_nen(goi):
+    """Bản chạy nhanh: thư viện + dữ liệu nằm trong du_lieu.zip (giải nén bằng Explorer 30.000 tệp
+    rất chậm). Lần đầu giải nén bằng Python rồi xoá zip; các lần sau không làm gì."""
+    archive = Path(goi) / 'du_lieu.zip'
+    if not archive.is_file():
+        return 0
+    import importlib
+    import zipfile
+    with zipfile.ZipFile(archive) as z:
+        names = z.infolist()
+        print(f'Lần chạy đầu: giải nén {len(names)} tệp dữ liệu (1-2 phút) ...', flush=True)
+        for i, info in enumerate(names, 1):
+            z.extract(info, goi)
+            if i % 5000 == 0:
+                print(f'  {i}/{len(names)}', flush=True)
+    archive.unlink()
+    importlib.invalidate_caches()
+    return len(names)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Chạy VNGISDash')
     ap.add_argument('--port', type=int, default=8000)
@@ -31,6 +51,7 @@ def main(argv=None):
     ap.add_argument('--mo-trinh-duyet', action='store_true', help='tự mở trình duyệt khi app đã sẵn sàng')
     a = ap.parse_args(argv)
 
+    giai_nen(a.goi or thu_muc_goi())
     from backend.data import doi_goc
     db = Path(os.environ.get('VNGIS_DB', doi_goc.DEFAULT_DB))
     if not db.is_file():

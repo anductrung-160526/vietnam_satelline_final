@@ -37,13 +37,13 @@ NAME = 'VNGISDash'
 PY_VERSION = '3.12.10'  # bản 3.12 cuối cùng python.org còn phát hành gói nhúng cho Windows
 APP_ITEMS = ['frontend', 'backend', 'chay_app.py']
 SKIP_DIRS = {'__pycache__', '.venv', '.pytest_cache', 'ranh_gioi'}
-STORE = {'.tif', '.tiff', '.zip', '.png', '.jpg', '.gz'}  # đã nén sẵn: nén lại chỉ tốn thời gian
+STORE = {'.tif', '.tiff', '.zip', '.png', '.jpg', '.gz', '.pyd', '.dll'}  # nén lại chỉ tốn thời gian
 
 BAT = r'''@echo off
 REM Nhap dup de chay VNGISDash. Khong can cai Python, khong can Internet.
 cd /d "%~dp0"
 title VNGISDash
-echo Dang mo ung dung (lan dau co the mat 1-2 phut de kiem du lieu)...
+echo Dang mo ung dung. Lan dau mat 2-4 phut de giai nen va kiem du lieu, cac lan sau bat ngay.
 echo Trinh duyet se tu mo http://localhost:8000 . Tat: dong cua so nay.
 "python\python.exe" "app\chay_app.py" --goi "%~dp0." --mo-trinh-duyet
 pause
@@ -54,7 +54,8 @@ README = '''VNGISDash - chay ngay
 1. Giai nen VNGISDash_chay_ngay.zip vao duong dan NGAN, vi du D:\\NTL\\
    (khong giai nen sau trong Downloads; khong de trong OneDrive).
 2. Vao thu muc VNGISDash, nhap dup CHAY_APP.bat.
-3. Trinh duyet tu mo http://localhost:8000 . Lan dau mat 1-2 phut de kiem du lieu.
+3. Trinh duyet tu mo http://localhost:8000 . Lan dau mat 2-4 phut (giai nen + kiem du lieu).
+   Can trong khoang 6 GB tren o dia.
 
 Neu Windows hien "Windows protected your PC": bam "More info" -> "Run anyway".
 Tat ung dung: dong cua so den.
@@ -138,17 +139,39 @@ def check_python(python):
                    check=True)
 
 
+INNER = ('du_lieu_app', 'python/Lib')  # hàng chục nghìn tệp: vào du_lieu.zip, chay_app.py tự giải nén
+
+
+def _inner(rel):
+    return any(rel.as_posix() == p or rel.as_posix().startswith(p + '/') for p in INNER)
+
+
+def _add(z, f, arcname, n):
+    kind = zipfile.ZIP_STORED if f.suffix.lower() in STORE else zipfile.ZIP_DEFLATED
+    z.write(f, arcname, compress_type=kind)
+    if (n + 1) % 2000 == 0:
+        print(f'  đã nén {n + 1} tệp', flush=True)
+    return n + 1
+
+
 def write_zip(folder, out):
-    tmp = out.with_suffix('.zip.tmp')
+    """Zip ngoài ít tệp (Explorer giải nén vài giây) + du_lieu.zip (lưu, không nén lại) bên trong."""
+    files = [f for f in sorted(folder.rglob('*')) if f.is_file()]
+    inner = folder.parent / 'du_lieu.zip'
     n = 0
+    with zipfile.ZipFile(inner, 'w', allowZip64=True) as z:
+        for f in files:
+            rel = f.relative_to(folder)
+            if _inner(rel):
+                n = _add(z, f, rel, n)
+    tmp = out.with_suffix('.zip.tmp')
     with zipfile.ZipFile(tmp, 'w', allowZip64=True) as z:
-        for f in sorted(folder.rglob('*')):
-            if f.is_file():
-                kind = zipfile.ZIP_STORED if f.suffix.lower() in STORE else zipfile.ZIP_DEFLATED
-                z.write(f, Path(folder.name) / f.relative_to(folder), compress_type=kind)
-                n += 1
-                if n % 2000 == 0:
-                    print(f'  đã nén {n} tệp', flush=True)
+        for f in files:
+            rel = f.relative_to(folder)
+            if not _inner(rel):
+                n = _add(z, f, Path(folder.name) / rel, n)
+        z.write(inner, Path(folder.name) / 'du_lieu.zip', compress_type=zipfile.ZIP_STORED)
+    inner.unlink()
     os.replace(tmp, out)
     return n
 

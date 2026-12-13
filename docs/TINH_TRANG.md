@@ -21,6 +21,7 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 `doi_goc` giờ ưu tiên tệp trong gói và coi tham chiếu ra ngoài gói (khi gói có `du_lieu_app/`) là
 phải đổi, nên thử ngay trên máy đóng gói vẫn đúng nghĩa. Test zip (máy khác/chính máy) qua; Python
 nhúng + import thư viện CHƯA chạy thử trên Windows (script tự thử khi chạy trên Windows).
+Zip ngoài chỉ ~100 tệp; thư viện + dữ liệu (~36.000 tệp, ~2,8 GB) nằm trong `du_lieu.zip`, `chay_app.py` tự giải nén lần đầu (Explorer giải nén 30.000 tệp mất 10–20 phút).
 Gói dữ liệu đầy đủ VN_NTL_Panel_2004_2025 vẫn giữ; `dashboard/CHAY_APP.bat` trong đó cần Python sẵn.
 
 ## Vừa xong (11/12): gói Drive chạy được ngay trên máy khác
