@@ -53,6 +53,30 @@ def main(argv=None):
         print(f'  hồi quy {price}: beta={fit.get("beta")} n={fit.get("n")}')
     for w in data['canh_bao']:
         print('  cảnh báo:', w)
+    snapshot(store)
+
+
+def snapshot(store):
+    """Mã snapshot của từng bảng: lệch nhau là lý do Moran báo "snapshot cũ"."""
+    with store.connect() as c:
+        bang = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        hien = (c.execute("SELECT value FROM demo_schema_meta WHERE key='current_dataset'").fetchone()
+                if 'demo_schema_meta' in bang else None)
+        hien = hien[0] if hien else None
+        print('snapshot hiện tại:', (hien or '(không có)')[:12])
+        if 'demo_dataset' in bang:
+            for r in c.execute('SELECT dataset_id, indices_dir FROM demo_dataset'):
+                print(f'  bộ đã nạp {r[0][:12]}  {r[1]}')
+        if 'demo_provenance' in bang:
+            for r in c.execute('SELECT table_name, dataset_id, COUNT(*) FROM demo_provenance '
+                               'GROUP BY table_name, dataset_id ORDER BY table_name'):
+                print(f'  {r[0]:14s} {str(r[1])[:12]:12s} {r[2]:6d} dòng')
+        if 'spatial_run' in bang:
+            for r in c.execute('SELECT dataset_id, payload FROM spatial_run'):
+                import json
+                p = json.loads(r[1])
+                print(f"  Moran {p.get('year_start')}–{p.get('year_end')}: {r[0][:12]}"
+                      f"{'  (khớp)' if r[0] == hien else '  (LỆCH)'}  {p.get('output', '')}")
 
 
 if __name__ == '__main__':

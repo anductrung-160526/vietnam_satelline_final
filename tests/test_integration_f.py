@@ -65,6 +65,20 @@ def test_csv_sql_api_and_exports_have_same_snapshot_and_values(integrated):
         assert connection.execute("SELECT value FROM demo_schema_meta WHERE key='version'").fetchone()[0]=='2'
 
 
+def test_stale_saved_economy_result_is_hidden_not_dropped_from_model(integrated):
+    db,fixed,checked,model,report=integrated
+    client=TestClient(app)
+    before=client.get('/api/demo/economy?province_code=01&nam_tu=2022&nam_den=2022').json()['dong'][0]
+    with sqlite3.connect(db) as connection:
+        connection.execute("UPDATE demo_provenance SET dataset_id='older_snapshot' WHERE table_name='night_economy'")
+    economy=client.get('/api/demo/economy?province_code=01&nam_tu=2022&nam_den=2022').json()
+    row=economy['dong'][0]
+    # Kết quả lưu sẵn lệch snapshot chỉ bị ẩn; dòng vẫn vào mẫu vì số liệu tính lại từ bảng hiện tại.
+    assert before['paired'] and row['saved_result_stale'] and row['provenance_consistent'] and row['paired']
+    assert row['dataset_id']==checked['dataset_id'] and row['model_beta'] is None
+    assert any('snapshot cũ' in w for w in economy['canh_bao'])
+
+
 def test_missing_or_changed_file_is_not_available_or_used_in_model(integrated):
     db,fixed,checked,model,report=integrated
     client=TestClient(app)

@@ -13,6 +13,16 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - 240 test pass (07/12, gồm 40 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
+## Vừa xong (13/12): hồi quy ánh sáng–GRDP n = 0
+- Trên DB thật, cả 630 tỉnh–năm 2015–2024 bị loại với lý do "Ảnh và kết quả kinh tế không
+  cùng snapshot": dòng `night_economy` trong `demo_provenance` mang mã snapshot khác dòng
+  `ntl_annual`. Hồi quy và các cột kinh tế vốn tính lại ngay từ `ntl_annual` + GRDP hiện tại,
+  nên `demo_view.economic_view` nay chỉ **ẩn** kết quả lưu sẵn lệch snapshot (cờ
+  `saved_result_stale` + cảnh báo), không loại dòng khỏi mẫu. Ảnh mất/đổi vẫn loại như cũ.
+- Moran vẫn báo "snapshot cũ" là đúng: `spatial_run` tính trên bộ cũ; muốn hết phải chạy lại
+  `backend.data.build_spatial` (ghi DB, có sao lưu). `scripts/kiem_hoi_quy.py` in mã snapshot
+  từng bảng và từng lượt Moran để đối chiếu.
+
 ## Vừa xong (13/12): bản chạy nhanh VNGISDash_chay_ngay.zip
 
 `scripts/dong_goi_chay_ngay.py --dich E:\chay_ngay [--apply]`: một tệp zip gồm Python 3.12 nhúng

@@ -93,7 +93,11 @@ def economic_view(year_from=2020, year_to=2024, code=None, basis='so_sanh'):
         info=image_info.get((province,year),{})
         result_provenance=provenance.get((province,year,0,'night_economy','hien_hanh' if basis=='hien_hanh' else 'so_sanh'),{})
         result_id=result_provenance.get('dataset_id')
-        consistent=info.get('consistent',True) and (not result_id or info.get('dataset_id')==result_id)
+        # Hồi quy và các cột kinh tế tính lại ngay từ ntl_annual + GRDP hiện tại; kết quả
+        # lưu sẵn (night_economy) thuộc snapshot khác chỉ bị ẩn, không loại dòng khỏi mẫu.
+        consistent=info.get('consistent',True)
+        stale_result=bool(result_id) and info.get('dataset_id')!=result_id
+        if stale_result:result={}
         paired=paired and consistent
         population = a.get('population') if a.get('population') is not None else b.get('population')
         rows.append({'province_code': province, 'province_name': catalog[province]['province_name'],
@@ -109,10 +113,9 @@ def economic_view(year_from=2020, year_to=2024, code=None, basis='so_sanh'):
                      'model_n': result_number(result, 'model_n'),
                      'model_beta': result_number(result, 'model_beta'),
                      'area_method': result.get('area_method', 'whole_pixel_approximation'),
-                     'dataset_id':result_id or info.get('dataset_id'),
+                     'dataset_id':info.get('dataset_id') or result_id,'saved_result_stale':stale_result,
                      'stats_version':info.get('stats_version') or result_number(result,'stats_version'),
-                     'provenance_consistent':consistent,'provenance_reason':info.get('reason','') or
-                      ('Ảnh và kết quả kinh tế không cùng snapshot.' if not consistent else ''),
+                     'provenance_consistent':consistent,'provenance_reason':info.get('reason',''),
                      'source_image_path':info.get('source_path'),'source_image_sha256':info.get('source_sha256'),
                      'sol_unit':'DN' if light.get('source')=='DMSP' else 'nW/cm²/sr',
                      'sol': light.get('sol'), 'paired': paired,
@@ -137,6 +140,8 @@ def economic_view(year_from=2020, year_to=2024, code=None, basis='so_sanh'):
     warnings = []
     if any(not r['provenance_consistent'] for r in rows):
         warnings.append('Có dòng chưa khớp nguồn gốc dữ liệu; hệ thống loại khỏi mẫu hồi quy hiện tại. Kiểm tra kết quả nạp và kiểm chứng dữ liệu.')
+    if any(r['saved_result_stale'] for r in rows):
+        warnings.append('Kết quả kinh tế lưu sẵn thuộc snapshot cũ nên đã ẩn (ghi chú, thông tin mô hình lưu sẵn); hồi quy và các cột tính lại trên số liệu hiện tại.')
     if any(r['area_method'] == 'whole_pixel_approximation' for r in rows):
         warnings.append('Có kết quả diện tích dùng toàn bộ pixel giao biên; cần tính lại theo phần giao pixel–tỉnh. SOL là tổng bức xạ pixel, chưa quy đổi thành giá trị tiền tệ kinh tế đêm.')
     if any(r['image_quality_flags'] for r in rows):
