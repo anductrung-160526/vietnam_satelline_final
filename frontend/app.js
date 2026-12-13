@@ -294,7 +294,7 @@ function chonPhamVi(ma){
   const ten = ma ? (danhSachTinh.find(t => t.province_code === ma) || {}).province_name
                  : 'Toàn quốc';
   $('nhan-pham-vi').textContent = ten || 'Toàn quốc';
-  veThe(cacMoc[Number($('chon-nam').value)]);
+  veThe($('chon-nam').value === '' ? null : cacMoc[Number($('chon-nam').value)]);
   if(!banDo || !ranhGioi) return;
   datMatNa();
   const kieu = ma ? VIEN.sang : VIEN.mo;
@@ -364,7 +364,14 @@ async function napMoc(buocMoi, preferred = null){
      ở chế độ tháng các mốc cách nhau một tháng, không đều theo năm. */
   chon.innerHTML = cacMoc.map((m, i) => `<option value="${i}">${tenMoc(m)}</option>`)
     .reverse().join('');
-  const index = preferred ? cacMoc.findIndex(m => maMoc(m) === preferred) : cacMoc.length - 1;
+  truot.min = 0; truot.max = cacMoc.length - 1;
+  if(!preferred){                     // chưa chọn mốc: không hiện ảnh cho tới khi người dùng chọn
+    chon.insertAdjacentHTML('afterbegin', '<option value="">— Chọn mốc thời gian —</option>');
+    chon.value = ''; truot.value = cacMoc.length - 1; doiAnhNen(-1);
+    if(buoc === 'thang' && thongTinNen.ghi_chu_thang) nhacThoiGian(thongTinNen.ghi_chu_thang);
+    return;
+  }
+  const index = cacMoc.findIndex(m => maMoc(m) === preferred);
   if(index < 0){
     chon.insertAdjacentHTML('afterbegin', '<option value="">— chưa có COG ở mốc đã chọn —</option>');
     chon.value = ''; truot.disabled = true; doiAnhNen(-1);
@@ -480,8 +487,6 @@ function dungLoc(hop){
     + nhomLoc('Chỉ số', 'chiso', dsChiSoLoc(), true)
     + nhomLoc('Thời gian', 'moc', cayThoiGian(), true)
     + nhomLoc('Hàm thời gian', 'ham', dsHam(), false);
-  danhSachTinh.forEach(t => chon.tinh.add(t.province_code));
-  for(let y = NAM_CUOI - 5; y <= NAM_CUOI; y++) chon.moc.add(String(y));
   dongBoCay(hop);
   capNhatDem(hop);
 
@@ -610,10 +615,11 @@ function thamSoBang(){
 
 async function napBang(){
   const o = $('canh-bao-bang');
-  if(!chon.chiSo.size || !chon.moc.size){
+  if(!chon.tinh.size || !chon.chiSo.size || !chon.moc.size){
     duLieuBang = null;
     $('bang-chiso').innerHTML = '';
-    o.innerHTML = '<div class="canh">Chọn ít nhất một chỉ số và một mốc thời gian.</div>';
+    if(bieuDo){ bieuDo.dispose(); bieuDo = null; }
+    o.innerHTML = '<div class="empty-state">Chọn <b>tỉnh</b>, <b>chỉ số</b> và <b>mốc thời gian</b> ở cột bên trái để xem bảng.</div>';
     return;
   }
   try{ duLieuBang = await layJSON('/api/panel?' + thamSoBang()); }
@@ -759,7 +765,8 @@ function doiXem(mode){
   dungDanhSachTinh(danhSachTinh);
   // /api/indicators bọc danh sách trong {chi_so: [...]}
   try{ danhMuc = (await layJSON('/api/indicators')).chi_so || []; }catch{ danhMuc = []; }
-  chon.chiSo=new Set(danhMuc.filter(e=>e.bang!=='economy').map(e=>e.ma));
+  // Mặc định chưa chọn gì: chỉ hiện số khi người dùng chọn (yêu cầu 13/12).
+  chon.chiSo=new Set();
 
   $('chon-tinh').onchange = () => applySharedContext($('chon-tinh').value,demoSelection.year,demoSelection.month);
   $('tim-tinh').oninput = () => locTinh($('tim-tinh').value);
@@ -771,7 +778,7 @@ function doiXem(mode){
   };
   $('nut-toan-quoc').onclick = () => { xoaBoLoc(); $('chon-tinh').value = ''; applySharedContext('',demoSelection.year,demoSelection.month); };
   $('nut-tai-anh').onclick = () => {
-    const muc = cacMoc[Number($('chon-nam').value)];
+    const muc = $('chon-nam').value === '' ? null : cacMoc[Number($('chon-nam').value)];
     if(!muc) return;
     const tinh = maDangXem ? `&province_code=${maDangXem}` : '';
     window.location = `/api/anh-dem.tif?nam=${muc.year}&thang=${muc.month || 0}${tinh}`;
@@ -779,7 +786,7 @@ function doiXem(mode){
 
   const oChon = $('chon-nam'), truot = $('nam-truot');
   const applyTime = index => { const m=cacMoc[index]; if(m) applySharedContext(demoSelection.code,m.year,m.month || 0); };
-  oChon.onchange = () => applyTime(Number(oChon.value));
+  oChon.onchange = () => { if(oChon.value !== '') applyTime(Number(oChon.value)); };
   let slideTimer;
   truot.oninput = () => { oChon.value=truot.value; clearTimeout(slideTimer); slideTimer=setTimeout(()=>applyTime(Number(truot.value)),120); };
   document.querySelectorAll('.buoc').forEach(b => {
@@ -806,5 +813,5 @@ function doiXem(mode){
   await napBang();
   initDemoContext();
   demoReady = true;
-  await applySharedContext('01', 2024, 0);
+  await applySharedContext('', null, 0);   // mặc định chưa chọn tỉnh, chưa chọn năm
 })();

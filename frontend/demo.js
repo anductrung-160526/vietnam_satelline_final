@@ -1,6 +1,6 @@
 "use strict";
 // Phần B: một ngữ cảnh tỉnh/năm/tháng, cùng kết quả cho bản đồ, Raw và Processed.
-let demoSelection = {code:'01', year:2024, month:0};
+let demoSelection = {code:null, year:null, month:0};   // chưa chọn gì cho tới khi người dùng chọn
 let demoReady = false;
 let sharedRequest = 0;
 let demoRequest = 0;
@@ -43,15 +43,17 @@ function contextPeriod(){
 function syncContext(){
   if(!$('context-province').options.length) return;
   $('context-province').value = demoSelection.code || '';
-  $('context-year').value = demoSelection.year;
+  $('context-year').value = demoSelection.year ?? '';
   $('context-month').value = demoSelection.month;
   const name = danhSachTinh.find(p => p.province_code === demoSelection.code)?.province_name || 'Toàn quốc';
-  $('context-summary').textContent = `${name} · ${contextPeriod()} · ${demoSelection.month ? 'theo tháng' : 'theo năm'}`;
+  $('context-summary').textContent = demoSelection.year
+    ? `${name} · ${contextPeriod()} · ${demoSelection.month ? 'theo tháng' : 'theo năm'}`
+    : 'Chọn tỉnh và năm để xem';
 }
 function initDemoContext(){
   $('context-province').innerHTML = '<option value="">Toàn quốc</option>' + danhSachTinh.map(p =>
     `<option value="${p.province_code}">${thoat(p.province_name)}</option>`).join('');
-  $('context-year').innerHTML = Array.from({length:22}, (_,i) => 2025-i).map(y => `<option>${y}</option>`).join('');
+  $('context-year').innerHTML = '<option value="">— Chọn năm —</option>' + Array.from({length:22}, (_,i) => 2025-i).map(y => `<option>${y}</option>`).join('');
   $('context-month').innerHTML += Array.from({length:12}, (_,i) => `<option value="${i+1}">Tháng ${i+1}</option>`).join('');
   for(const id of ['context-province','context-year','context-month']) $(id).onchange = () =>
     applySharedContext($('context-province').value, Number($('context-year').value), Number($('context-month').value));
@@ -132,6 +134,22 @@ async function applySharedContext(code, year, month, fromPanel=false){
   // Tạm dừng refresh trong các thay đổi nội bộ để tránh nhiều request dùng ngữ cảnh nửa cũ.
   const shared = ++sharedRequest;
   demoReady = false;
+  if(!Number(year)){
+    // Chưa chọn năm: chỉ ghi nhận tỉnh, không đọc số, không hiện ảnh.
+    demoSelection = {code:code || null, year:null, month:Number(month) || 0};
+    $('chon-tinh').value = code || '';
+    chon.tinh = new Set(code ? [code] : []);
+    chon.moc = new Set();
+    document.querySelectorAll('[data-tinh]').forEach(e => e.checked = chon.tinh.has(e.dataset.tinh));
+    dongBoCay($('loc-chiso')); capNhatDem($('loc-chiso'));
+    await napMoc(demoSelection.month ? 'thang' : 'nam', null);
+    if(shared !== sharedRequest) return;
+    chonPhamVi(code);
+    demoReady = true;
+    syncContext();
+    await Promise.all([napBang(), refreshDemo()]);
+    return;
+  }
   demoSelection = {code:code || null, year:Number(year), month:Number(month)};
   $('chon-tinh').value = code || '';
   chonPhamVi(code);
@@ -170,6 +188,13 @@ async function refreshDemo(){
   const request = ++demoRequest;
   const params = demoParams();
   if(!$('man-kinhte').hidden)dungManKinhTe();
+  if(!demoSelection.year){
+    demoDetails = null;
+    $('detail-fields').innerHTML = '<p class="empty-state">Chọn tỉnh và năm (hoặc mốc thời gian) để xem.</p>';
+    $('class-summary').innerHTML = '';
+    veThe(null);
+    renderDemoLayer(); return;
+  }
   if(!demoSelection.code){
     demoDetails = null;
     $('detail-fields').innerHTML = '<p class="empty-state">Chọn một tỉnh để xem định danh, Raw và Processed ở mốc đang chọn. Bảng so sánh bên dưới vẫn hỗ trợ toàn quốc.</p>';
@@ -272,7 +297,7 @@ function downloadSelectedImage(){
 }
 
 let economyInitialized=false;
-let economySelectedFields=null;
+let economySelectedFields=new Set();   // mặc định chưa chọn chỉ số nào
 let economyView='data';
 function selectEconomyView(view){
   economyView=view;
@@ -290,16 +315,16 @@ function selectEconomyView(view){
   }
 }
 function economyRange(){return [Number($('economy-start').value),Number($('economy-end').value)];}
+function economyChosen(){return $('economy-start').value!=='' && $('economy-end').value!=='' && $('economy-province').value!=='';}
 function initEconomyPanel(){
   if(economyInitialized)return;
   $('loc-kinhte').innerHTML='<label for="economy-start">Từ năm</label><select id="economy-start"></select>'
     +'<label for="economy-end">Đến năm</label><select id="economy-end"></select>'
-    +'<label for="economy-province">Phạm vi phân tích</label><select id="economy-province"><option value="">Toàn bộ tỉnh</option></select>'
+    +'<label for="economy-province">Phạm vi phân tích</label><select id="economy-province"><option value="">— Chọn phạm vi —</option><option value="all">Toàn bộ tỉnh</option></select>'
     +'<label for="economy-basis">Cơ sở giá GRDP</label><select id="economy-basis"><option value="so_sanh">Giá so sánh</option><option value="hien_hanh">Giá hiện hành</option><option value="compare">Đối chiếu hai cơ sở giá</option></select>'
     +'<div id="economy-data-controls"><label for="economy-frequency">Tần suất bảng dữ liệu</label><select id="economy-frequency"><option value="annual">Theo năm</option><option value="monthly">Theo tháng</option><option value="both">Năm và tháng</option></select><div id="economy-indicators"></div></div>'
     +'<p class="canh-nho">Hồi quy sử dụng dữ liệu năm trong phạm vi đã chọn; GRDP ở dòng tháng để trống. Giá so sánh là cơ sở phân tích chính.</p>';
-  for(const id of ['economy-start','economy-end'])$(id).innerHTML=Array.from({length:22},(_,i)=>2004+i).map(y=>`<option>${y}</option>`).join('');
-  $('economy-start').value=2020;$('economy-end').value=2024;
+  for(const id of ['economy-start','economy-end'])$(id).innerHTML='<option value="">— Chọn năm —</option>'+Array.from({length:22},(_,i)=>2004+i).map(y=>`<option>${y}</option>`).join('');
   $('economy-province').innerHTML+=danhSachTinh.map(p=>`<option value="${p.province_code}">${thoat(p.province_name)}</option>`).join('');
   for(const id of ['economy-start','economy-end','economy-province','economy-basis','economy-frequency'])$(id).onchange=dungManKinhTe;
   const tabs=[...document.querySelectorAll('[data-economy-view]')];
@@ -316,11 +341,16 @@ function initEconomyPanel(){
 }
 async function dungManKinhTe(){
   initEconomyPanel();const request=++economyRequest,[first,last]=economyRange();
-  const code=$('economy-province').value,basis=$('economy-basis').value;
+  const code=$('economy-province').value==='all'?'':$('economy-province').value,basis=$('economy-basis').value;
   economyBasis=basis;
   if(economyChart){economyChart.dispose();economyChart=null;}
   economyChartRenderer=null;
   $('economy-data-results').innerHTML='';$('economy-analysis-results').innerHTML='';
+  if(!economyChosen()){
+    invalidateSpatial();
+    $('economy-results').innerHTML='<p class="empty-state">Chọn <b>từ năm</b>, <b>đến năm</b> và <b>phạm vi phân tích</b> ở cột bên trái để xem.</p>';
+    return;
+  }
   $('economy-results').innerHTML='<p>Đang đọc dữ liệu kinh tế đêm…</p>';
   invalidateSpatial();
   if(first>last){$('economy-results').textContent='Năm bắt đầu phải nhỏ hơn hoặc bằng năm kết thúc.';return;}
@@ -336,7 +366,6 @@ async function dungManKinhTe(){
     // GRDP ước lượng vẫn được tính và xuất CSV, nhưng không nằm trong bảng/bộ chọn cột.
     const allColumns=data.columns.filter(c=>c.field!=='predicted_gdp');
     const regression=data.regression_rows;
-    if(economySelectedFields===null)economySelectedFields=new Set(allColumns.map(c=>c.field));
     const visible=allColumns.filter(c=>economySelectedFields.has(c.field));
     // Một danh sách chung (không tách Raw/Processed), có nút chọn/bỏ chọn tất cả.
     const families=['<div class="economy-select-all"><button type="button" data-economy-all="1">Chọn tất cả</button><button type="button" data-economy-all="0">Bỏ chọn tất cả</button></div><ul class="ds">'

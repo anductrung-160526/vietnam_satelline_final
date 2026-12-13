@@ -76,6 +76,16 @@ const server = http.createServer((request, response) => {
     await assert.rejects(o.waitFor({state:'visible', timeout:400}));
     assert.equal(await nutDem.getAttribute('aria-expanded'), 'false');
 
+    // Mặc định chưa chọn gì: không đọc số tỉnh, không có mốc, bảng màn 2 trống.
+    assert.equal(await page.locator('#context-year').inputValue(), '');
+    assert.equal(await page.locator('#chon-nam').inputValue(), '');
+    assert.match(await page.locator('#context-summary').innerText(), /Chọn tỉnh và năm/);
+    assert.match(await page.locator('#canh-bao-bang').innerText(), /Chọn tỉnh, chỉ số và mốc thời gian/);
+    assert.equal(await page.locator('#ds-chiso input:checked').count(), 0);
+    await page.locator('#context-province').selectOption('01');
+    await page.locator('#context-year').selectOption('2024');
+    await page.waitForFunction(() => document.getElementById('context-summary').textContent.includes('Hà Nội · 2024'));
+
     // Nút chỉ số đêm: chỉ số ánh sáng, KHÔNG lẫn GRDP sang đây.
     await nutDem.click();
     await o.waitFor({state:'visible'});

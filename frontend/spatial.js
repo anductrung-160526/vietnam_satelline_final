@@ -3,7 +3,7 @@ let spatialRequest=0;
 function invalidateSpatial(){++spatialRequest;$('spatial-results').innerHTML='';}
 async function refreshSpatial(){
  const request=++spatialRequest,[first,last]=economyRange();
- if(first>last)return;
+ if(!first || !last || first>last)return;
  $('spatial-results').textContent='Đang đọc Moran’s I…';
  try{
   const data=await layJSON(`/api/spatial?year_start=${first}&year_end=${last}`);if(request!==spatialRequest)return;
