@@ -1,4 +1,4 @@
-"""Experimental night-economy light (L_NE) and NEI, VIIRS 2014–2025 only. Not official app data.
+"""Night-economy light (L_NE) and the night-economy index (NEI), VIIRS 2014–2025 only.
 
 Definition (project NEI note):
     NTL = L_res + L_road + L_ind + L_NE + ε

@@ -13,6 +13,22 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - 240 test pass (07/12, gồm 40 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
+## Vừa xong (13/12): gói Drive theo kế hoạch bàn giao bản 16/10
+Đối chiếu `26.10.16_KẾ_HOẠCH_QUẢN_LÝ_DỮ_LIỆU`. Giữ `dashboard/` (người dùng chọn, dù kế hoạch mới
+không liệt kê). `scripts/dung_goi_ntl_drive.py` + `scripts/goi_ban_giao.py` nay dựng thêm:
+- `data_processed/*.xlsx`, `*.dta` (cần `pandas`, `openpyxl` trên máy đóng gói);
+- `metadata/CODEBOOK.csv/.xlsx` (cột đầu: tên biến theo kế hoạch `ma_tinh`, `sol_ntl`… → tên cột thật),
+  `metadata/TRICH_DAN_NGUON_ANH.md`;
+- `code/xu_ly_anh/`: `task_pipeline`, `province_pipeline`, `pipeline_core` lấy bằng `git archive`
+  từ `origin/inspriring-newton` (bỏ `.md`, xoá `drive_root_id`); `code/research/nei/` giữ đường dẫn;
+- `data_intermediate/VIIRS_ANNUAL/` nếu có trên ổ E;
+- `docs/HUONG_DAN_CAP_NHAT.md`, `docs/BIEN_BAN_KIEM_TRA_DU_LIEU.md` (sinh từ bảng và ảnh thật);
+- `logs/nhat_ky_tai_anh.csv` (từ `logs/nhat_ky_cap_nhat.txt` của luồng tải trên E),
+  `logs/loi_xu_ly.csv` (từ `_control/*/.local_state/state.json`), `logs/nhat_ky_cap_nhat.csv` đúng mẫu mục 5;
+- `dashboard/HUONG_DAN_SU_DUNG.md`; bỏ khỏi gói các tệp cũ (`OBSOLETE`), kể cả `dashboard/README.md`.
+Trên Drive, `rclone copy` không xoá tệp cũ: phải xoá tay các tệp trong `OBSOLETE`.
+Chưa làm: năm cuối 2025 cố định trong mã (liệt kê ở bước 1 của HUONG_DAN_CAP_NHAT).
+
 ## Vừa xong (13/12): dọn tài liệu, hướng dẫn sử dụng
 - Hướng dẫn cho người dùng: `docs/HUONG_DAN_SU_DUNG.md` (thay `HUONG_DAN_CHAY_APP.md`). Được
   chép vào gói Drive (`docs/`) và vào gốc `VNGISDash_chay_ngay.zip`; `DOC_TRUOC.txt` của bản
