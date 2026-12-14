@@ -89,6 +89,10 @@ Muốn quay lại xem cả nước, bấm **↩ Xem toàn quốc**.
 Bấm **Chi tiết chỉ số đêm** hoặc **Chi tiết chỉ số kinh tế đêm** phía trên bản đồ. Một bảng nhỏ
 hiện đè lên bản đồ. Bấm **✕** để ẩn bảng và xem lại ảnh.
 
+Bảng **Chi tiết chỉ số kinh tế đêm** có cùng các chỉ số và cùng số liệu với màn **Chỉ số kinh tế
+đêm**: GRDP, chỉ số kinh tế đêm (ánh sáng nhà ở và đường, ánh sáng kinh tế đêm L_NE, NEI) và các
+chỉ số ánh sáng đi kèm. Khi đang xem một tháng, bảng hiện số của tháng đó; GRDP chỉ có theo năm.
+
 ### Tải ảnh
 Bấm **Tải ảnh đêm (.tif)** để tải ảnh của tỉnh và mốc đang xem. Ảnh mở được bằng QGIS,
 ArcGIS hoặc các phần mềm GIS khác.

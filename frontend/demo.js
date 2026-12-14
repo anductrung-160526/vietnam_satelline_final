@@ -68,10 +68,17 @@ function initDemoContext(){
 }
 
 /* ===== Bảng chi tiết mở ngay trên màn ảnh đêm =====
-   Mọi số lấy từ chính /api/demo/province của ngữ cảnh đang xem, không gọi thêm API và
-   không tính lại gì: bảng này chỉ là cách trình bày khác của cùng bộ số. */
+   "Chỉ số đêm" trình bày lại số của /api/demo/province. "Chỉ số kinh tế đêm" đọc đúng
+   /api/demo/economy như màn "Chỉ số kinh tế đêm", nên hai nơi luôn cùng danh sách và cùng số. */
 const CHI_TIET_KINH_TE = new Set(['grdp_so_sanh','grdp_hien_hanh','gdp_change_pct',
                                   'light_gdp_elasticity','sol_gdp_ratio','predicted_gdp']);
+// Trường chỉ có nghĩa ở một tần suất: ẩn ở tần suất kia thay vì hiện một ô trống.
+const CHI_THEO_THANG = new Set(['sol_change_mom_pct','sol_change_yoy_pct','sol_ma3']);
+const CHI_THEO_NAM = new Set(['grdp_so_sanh','grdp_hien_hanh','gdp_change_pct','light_gdp_elasticity',
+                              'sol_gdp_ratio','sol_change_pct']);
+const NHOM_NEI = new Set(['l_res_road','l_ne','nei_pct']);
+let chiTietKinhTe = {key:null, data:null, error:null};
+let chiTietKinhTeRequest = 0;
 const TEN_CHI_TIET = {dem:'Chi tiết chỉ số đêm', kinhte:'Chi tiết chỉ số kinh tế đêm'};
 let chiTietDangMo = null;
 
@@ -99,14 +106,13 @@ function veChiTiet(){
     than.innerHTML = '<p class="empty-state">Chọn một tỉnh để xem chi tiết ở mốc đang hiển thị.</p>';
     return;
   }
+  if(chiTietDangMo === 'kinhte' && demoSelection.year){ veChiTietKinhTe(than); return; }
   if(!demoDetails){
     than.innerHTML = '<p class="canh thieu">Chưa đọc được dữ liệu tỉnh ở mốc này.</p>';
     return;
   }
-  const kinhTe = chiTietDangMo === 'kinhte';
   // Băng ảnh Raw không phải một con số của mốc, nên để ở màn tải ảnh chứ không vào bảng.
-  const fields = demoDetails.fields.filter(f =>
-    !f.is_raster && CHI_TIET_KINH_TE.has(f.field) === kinhTe);
+  const fields = demoDetails.fields.filter(f => !f.is_raster && !CHI_TIET_KINH_TE.has(f.field));
   const name = demoDetails.province?.province_name || demoSelection.code;
   let html = `<p class="pham-vi">${thoat(name)} · ${contextPeriod()} · nguồn ${thoat(demoDetails.source)}`
     + ` · đơn vị bức xạ ${thoat(demoDetails.unit)}</p>`;
@@ -114,19 +120,65 @@ function veChiTiet(){
     than.innerHTML = html + '<p class="empty-state">Không có chỉ số nào thuộc nhóm này ở mốc đang chọn.</p>';
     return;
   }
-  const nhom = kinhTe ? [['Raw','Dữ liệu đầu vào · Raw'],['Processed','Chỉ số tính toán · Processed']]
-                      : [['Processed','Chỉ số tính toán · Processed'],['Raw','Dữ liệu đầu vào · Raw']];
-  for(const [stage, label] of nhom){
+  for(const [stage, label] of [['Processed','Chỉ số tính toán · Processed'],['Raw','Dữ liệu đầu vào · Raw']]){
     const group = fields.filter(f => f.stage === stage);
     if(!group.length) continue;
-    html += `<table><caption>${thoat(label)}</caption><thead><tr><th>Chỉ số</th><th>Giá trị</th><th>Đơn vị</th></tr></thead><tbody>`
-      + group.map(f => `<tr><td title="${thoat(f.definition || f.name)}">${thoat(f.name)}</td>`
-        + `<td class="gt">${valueCell(f.value, f.reason)}</td>`
-        + `<td class="dvi">${thoat(f.unit || '')}</td></tr>`).join('')
-      + '</tbody></table>';
+    html += bangChiTiet(label, group.map(f => [f.name, f.definition, valueCell(f.value, f.reason), f.unit]));
   }
-  if(kinhTe)
-    html += '<p class="nho">GRDP chỉ có ở dòng theo năm. Hồi quy ánh sáng–GRDP nằm ở màn "Chỉ số kinh tế đêm".</p>';
+  than.innerHTML = html;
+}
+function bangChiTiet(label, rows){
+  return `<table><caption>${thoat(label)}</caption><thead><tr><th>Chỉ số</th><th>Giá trị</th><th>Đơn vị</th></tr></thead><tbody>`
+    + rows.map(([name, definition, value, unit]) => `<tr><td title="${thoat(definition || name)}">${thoat(name)}</td>`
+      + `<td class="gt">${value}</td><td class="dvi">${thoat(unit || '')}</td></tr>`).join('')
+    + '</tbody></table>';
+}
+function veChiTietKinhTe(than){
+  const {code, year, month} = demoSelection;
+  const key = `${code}|${year}|${month}|${demoSnapshotId || ""}`;
+  if(chiTietKinhTe.key !== key){
+    chiTietKinhTe = {key, data:null, error:null};
+    than.innerHTML = '<p class="empty-state">Đang đọc chỉ số kinh tế đêm…</p>';
+    const request = ++chiTietKinhTeRequest;
+    const params = new URLSearchParams({province_code:code, nam_tu:year, nam_den:year, price_basis:'so_sanh',
+                                        thang:0, view_frequency:month ? 'monthly' : 'annual'});
+    layJSON('/api/demo/economy?' + params)
+      .then(data => { if(request === chiTietKinhTeRequest) chiTietKinhTe.data = data; })
+      .catch(error => { if(request === chiTietKinhTeRequest) chiTietKinhTe.error = error.message; })
+      .finally(() => {
+        if(request === chiTietKinhTeRequest && chiTietDangMo === 'kinhte' && chiTietKinhTe.key === key)
+          veChiTietKinhTe($('chi-tiet-than'));
+      });
+    return;
+  }
+  if(chiTietKinhTe.error){ than.innerHTML = `<p class="canh thieu">${thoat(chiTietKinhTe.error)}</p>`; return; }
+  if(!chiTietKinhTe.data) return;
+  const data = chiTietKinhTe.data;
+  const row = data.dong.find(r => r.province_code === code && Number(r.year) === Number(year)
+                                  && Number(r.month || 0) === Number(month || 0));
+  const name = row?.province_name || demoDetails?.province?.province_name || code;
+  const unitRad = demoDetails?.unit || 'nW/cm²/sr';
+  let html = `<p class="pham-vi">${thoat(name)} · ${contextPeriod()} · ${month ? 'dòng theo tháng' : 'dòng theo năm'}`
+    + ` · đơn vị bức xạ ${thoat(unitRad)}</p>`;
+  if(!row){
+    than.innerHTML = html + '<p class="empty-state">Không có dòng chỉ số kinh tế đêm cho tỉnh và mốc này.</p>';
+    return;
+  }
+  // Cùng danh sách và thứ tự cột với bảng ở màn "Chỉ số kinh tế đêm" (GRDP ước lượng cũng ẩn ở đó).
+  const columns = data.columns.filter(c => c.field !== 'predicted_gdp'
+    && !(month ? CHI_THEO_NAM : CHI_THEO_THANG).has(c.field));
+  const dong = c => [c.name, c.definition,
+    valueCell(row[c.field], c.field.startsWith('grdp_') ? 'Chưa có GRDP ở cơ sở giá/năm này.' : 'Chưa có dữ liệu ở mốc này.'),
+    String(c.unit || '').replace(/^U(?=$|\/)/, unitRad)];
+  const nhom = [
+    ['GRDP · dữ liệu đầu vào', columns.filter(c => c.stage === 'Raw')],
+    ['Chỉ số kinh tế đêm (NEI)', columns.filter(c => NHOM_NEI.has(c.field))],
+    ['Ánh sáng đêm và quan hệ với GRDP', columns.filter(c => c.stage !== 'Raw' && !NHOM_NEI.has(c.field))],
+  ];
+  for(const [label, group] of nhom) if(group.length) html += bangChiTiet(label, group.map(dong));
+  html += month
+    ? '<p class="nho">GRDP chỉ có ở dòng theo năm. Hồi quy ánh sáng–GRDP nằm ở màn "Chỉ số kinh tế đêm".</p>'
+    : '<p class="nho">Số đọc cùng nguồn với màn "Chỉ số kinh tế đêm" (giá so sánh); hồi quy ánh sáng–GRDP nằm ở màn đó.</p>';
   than.innerHTML = html;
 }
 async function applySharedContext(code, year, month, fromPanel=false){

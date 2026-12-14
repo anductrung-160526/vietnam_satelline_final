@@ -40,6 +40,25 @@ const API = {
     properties:{province_code:'01', province_name:'Hà Nội'},
     geometry:{type:'Polygon', coordinates:[[[105.3,20.6],[106.0,20.6],[106.0,21.4],[105.3,21.4],[105.3,20.6]]]}}]},
   '/api/demo/province': PROVINCE,
+  // Cửa sổ "kinh tế đêm" đọc đúng API của màn Chỉ số kinh tế đêm, không đọc số lưu sẵn.
+  '/api/demo/economy': {
+    snapshot_id:'test-snapshot',
+    columns:[
+      {field:'grdp_so_sanh', name:'GRDP theo giá so sánh', stage:'Raw', unit:'tỷ đồng, giá 2010'},
+      {field:'grdp_hien_hanh', name:'GRDP theo giá hiện hành', stage:'Raw', unit:'tỷ đồng, giá từng năm'},
+      {field:'sol', name:'Tổng ánh sáng đêm (SOL)', stage:'Processed', unit:'U'},
+      {field:'light_gdp_elasticity', name:'Tỷ số tăng trưởng ánh sáng–GRDP', stage:'Processed', unit:'không thứ nguyên'},
+      {field:'predicted_gdp', name:'GRDP ước lượng từ ánh sáng', stage:'Processed', unit:'tỷ đồng'},
+      {field:'l_res_road', name:'Ánh sáng nhà ở và đường (L_res + L_road)', stage:'Processed', unit:'U'},
+      {field:'l_ne', name:'Ánh sáng kinh tế đêm (L_NE)', stage:'Processed', unit:'U'},
+      {field:'nei_pct', name:'Chỉ số kinh tế đêm (NEI)', stage:'Processed', unit:'%'},
+      {field:'sol_ma3', name:'Tổng ánh sáng đêm trung bình ba tháng lịch', stage:'Processed', unit:'U'},
+    ],
+    dong:[{province_code:'01', province_name:'Hà Nội', year:2024, month:0, grdp_so_sanh:1234.5,
+           grdp_hien_hanh:null, sol:78335, light_gdp_elasticity:0.55, predicted_gdp:999,
+           l_res_road:51234.25, l_ne:4321.5, nei_pct:5.52, sol_ma3:null}],
+    hoi_quy:{}, regression_rows:[], paired_count:0,
+  },
 };
 
 const server = http.createServer((request, response) => {
@@ -105,10 +124,22 @@ const server = http.createServer((request, response) => {
     assert.equal(await nutDem.getAttribute('aria-expanded'), 'false');
     assert.equal(await nutKinhTe.getAttribute('aria-expanded'), 'true');
     chu = await page.locator('#chi-tiet-than').innerText();
-    assert.match(chu, /GRDP giá so sánh/);
+    await page.waitForFunction(() => document.getElementById('chi-tiet-than').innerText.includes('NEI'));
+    chu = await page.locator('#chi-tiet-than').innerText();
+    assert.match(chu, /GRDP theo giá so sánh/);
     assert.match(chu, /1\.234,50/);
-    assert.match(chu, /Tỷ số tăng trưởng ánh sáng\/GRDP/);
-    assert.ok(!/Tổng sáng sau loại nền/.test(chu), 'Bảng kinh tế không được chứa chỉ số ánh sáng thuần.');
+    // Đủ các chỉ số kinh tế đêm như màn Chỉ số kinh tế đêm, lấy số đang tính chứ không lấy số lưu cũ.
+    assert.match(chu, /Ánh sáng kinh tế đêm \(L_NE\)/);
+    assert.match(chu, /4\.321,50/);
+    assert.match(chu, /Ánh sáng nhà ở và đường/);
+    assert.match(chu, /Chỉ số kinh tế đêm \(NEI\)/);
+    assert.match(chu, /5,52/);
+    assert.match(chu, /Tỷ số tăng trưởng ánh sáng–GRDP/);
+    assert.match(chu, /0,55/);
+    assert.ok(!/0,87/.test(chu), 'Không được dùng số kinh tế lưu sẵn của /api/demo/province.');
+    assert.ok(!/GRDP ước lượng/.test(chu), 'GRDP ước lượng ẩn như ở màn kinh tế.');
+    assert.ok(!/trung bình ba tháng/.test(chu), 'Dòng năm không hiện chỉ số chỉ có theo tháng.');
+    assert.match(chu, /nW\/cm²\/sr/);
     // Thiếu số thì nói rõ là thiếu, không bịa và không để trống.
     assert.match(chu, /Chưa có GRDP ở cơ sở giá\/năm này/);
 

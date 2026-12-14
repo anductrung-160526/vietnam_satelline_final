@@ -148,6 +148,11 @@ def test_the_economy_screen_shows_the_three_nei_fields(integrated, tmp_path):  #
         connection.execute("INSERT INTO nei_monthly VALUES('01','Hà Nội',2022,7,'2022-07','monthly','VIIRS',3300,14,1.2,6.5)")
     monthly = client.get('/api/demo/economy?province_code=01&nam_tu=2022&nam_den=2022&thang=7').json()['dong'][0]
     assert monthly['nei_pct'] == 6.5
+    # Cửa sổ chi tiết trên màn ảnh đêm gọi đúng kiểu này rồi lọc theo tháng đang xem.
+    rows = client.get('/api/demo/economy?province_code=01&nam_tu=2022&nam_den=2022'
+                      '&view_frequency=monthly').json()['dong']
+    july = [r for r in rows if r['month'] == 7]
+    assert len(july) == 1 and july[0]['nei_pct'] == 6.5 and july[0]['grdp_so_sanh'] is None
     exported = client.get('/api/demo/economy.csv?province_code=01&nam_tu=2022&nam_den=2022&fields=sol,nei_pct')
     first = next(csv.DictReader(io.StringIO(exported.content.decode('utf-8-sig'))))
     assert first['nei_pct'] == '7.5'

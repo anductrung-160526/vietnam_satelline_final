@@ -13,6 +13,16 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - 240 test pass (07/12, gồm 40 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
+## Vừa xong (14/12): cửa sổ "Chi tiết chỉ số kinh tế đêm" trên màn Ảnh đêm
+- Trước: lọc từ `/api/demo/province`, chỉ có GRDP + tỷ số tăng trưởng (số lưu sẵn, snapshot cũ,
+  ví dụ Hòa Bình 2024 ra -1,20) + GRDP ước lượng; thiếu L_res+L_road, L_NE, NEI.
+- Nay: `frontend/demo.js: veChiTietKinhTe` gọi `/api/demo/economy` cho tỉnh/năm đang xem
+  (`view_frequency=monthly` khi đang xem tháng, lọc đúng tháng), hiện đúng danh sách cột của màn
+  Chỉ số kinh tế đêm (ẩn GRDP ước lượng như ở đó), chia 3 nhóm: GRDP · NEI · ánh sáng và quan hệ
+  với GRDP. Trường chỉ có ở tần suất kia thì ẩn. Cửa sổ "Chi tiết chỉ số đêm" không đổi.
+- Test: `tests/test_chi_tiet_popup.cjs` (mock economy, cấm số lưu sẵn), `tests/test_nei_app.py`.
+- Cần đóng lại `VNGISDash_chay_ngay.zip` và gói Drive để cô nhận bản mới.
+
 ## Vừa xong (13/12): bỏ Moran khỏi app, bỏ overlap khỏi gói
 - Người dùng yêu cầu: gỡ mục "Tự tương quan không gian · Moran's I" khỏi tab Phân tích định lượng
   (xoá `frontend/spatial.js`, khối HTML/CSS và lời gọi trong `demo.js`). API `/api/spatial` và
