@@ -13,9 +13,6 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - 240 test pass (07/12, gồm 40 test NEI).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
 
-## Vừa xong (15/12): `docs/TOM_TAT_DEMO_NHANH.md`
-- Tóm tắt cách demo nhanh (zip chạy ngay, vì sao nhanh, các bước chuẩn bị và cho người nhận). Không vào gói Drive.
-
 ## Vừa xong (14/12): cửa sổ "Chi tiết chỉ số kinh tế đêm" trên màn Ảnh đêm
 - Trước: lọc từ `/api/demo/province`, chỉ có GRDP + tỷ số tăng trưởng (số lưu sẵn, snapshot cũ,
   ví dụ Hòa Bình 2024 ra -1,20) + GRDP ước lượng; thiếu L_res+L_road, L_NE, NEI.
