@@ -1,4 +1,4 @@
-# Tình trạng dự án — cập nhật 13/12/2026
+# Tình trạng dự án — cập nhật 28/12/2026
 
 Tệp này cố ý NGẮN. Nó để một phiên làm việc mới đọc trong vài giây rồi bắt tay ngay,
 không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
@@ -10,8 +10,18 @@ không phải đọc lại 21 tài liệu hay một cuộc trò chuyện dài.
 - Nhánh làm việc: **`night-app`** (ứng dụng). Nhánh `inspriring-newton` giữ luồng tải
   ảnh đầy đủ. Kiểm bằng `git branch --show-current` trước khi làm gì.
 - Ứng dụng chạy được: `python -m uvicorn backend.api.main:app --reload --port 8000`
-- 240 test pass (07/12, gồm 40 test NEI).
+- 268 test pass (28/12, gồm 40 test NEI và 5 test kiểm kê Phase 0).
 - Dữ liệu thật ở `E:\SatelliteData`, **không** nằm trong repo.
+
+## Vừa xong (28/12): Phase 0 của đặc tả NEI SVNCKH 2027
+- Đặc tả: `docs/SVNCKH_2027_NEI_Research_Spec.md` (phân rã nguồn sáng theo chuỗi tháng, NNLS,
+  pilot Hà Nội 2024, 2020–2024). Khác hướng với `nei_annual` hiện hành (hồi quy phần dư).
+- Báo cáo: `docs/NEI_PHASE0_KIEM_KE_DU_LIEU.md`; manifest mẫu `docs/nei_phase0_manifest.yaml`.
+- Script chỉ đọc: `python scripts\kiem_ke_nei_phase0.py --root E:\SatelliteData` → `outputs\nei_phase0\`
+  (không commit). **Chưa chạy trên dữ liệu thật**: mục 4 (gap) của báo cáo chờ kết quả này.
+- Phát hiện chưa sửa, chờ quyết: (F1) ảnh VIIRS đã lọc bị chặn spike về trung vị năm, phân rã
+  theo tháng phải đọc ảnh thô; (F2) ảnh đã lọc mất băng cf_cvg nên `02_extract_L_NE.py` không lọc
+  cf_cvg < 2, trong khi `nei_method.json` ghi là có; (F3) có thể lẫn VCMCFG; (F5) OSM chỉ có bản latest.
 
 ## Vừa xong (14/12): cửa sổ "Chi tiết chỉ số kinh tế đêm" trên màn Ảnh đêm
 - Trước: lọc từ `/api/demo/province`, chỉ có GRDP + tỷ số tăng trưởng (số lưu sẵn, snapshot cũ,

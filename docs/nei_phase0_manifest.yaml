@@ -1,0 +1,87 @@
+# Data manifest mẫu — Phase 0 NEI (docs/SVNCKH_2027_NEI_Research_Spec.md, mục 10.2).
+# Chỉ điền những gì đọc được từ MÃ NGUỒN của repo (ghi rõ ở evidence). Mọi giá trị về tệp thật
+# để TBD cho tới khi scripts/kiem_ke_nei_phase0.py chạy trên máy có E:\SatelliteData;
+# manifest.jsonl do script sinh ra là bản có giá trị thật, tệp này chỉ là khung và căn cứ.
+# Không tự điền số; status chỉ đổi khỏi NOT_VERIFIED khi đã đọc tệp thật.
+
+- dataset_id: D01
+  product: EOG VIIRS DNB Monthly V1 VCMSLCFG (fallback VCMCFG — xem F3)
+  provider: Earth Observation Group, qua Google Earth Engine
+  source_url: https://developers.google.com/earth-engine/datasets/catalog/NOAA_VIIRS_DNB_MONTHLY_V1_VCMSLCFG
+  version: TBD
+  temporal_start: 2020-01-01
+  temporal_end_exclusive: 2025-01-01
+  coverage: 63 tỉnh cũ, ảnh cắt theo tỉnh (giữ pixel chạm biên)
+  local_path: "E:\\SatelliteData\\VN_NTL_Panel_2004_2025\\raw_data\\NTL\\VIIRS\\<NN_slug>\\"
+  format: GeoTIFF
+  crs: TBD (dự kiến EPSG:4326)
+  transform: TBD
+  bands_or_fields: [avg_rad, cf_cvg]
+  unit: nW cm^-2 sr^-1
+  nodata: TBD (luồng tải dùng -9999)
+  qa_rule: "cf_cvg = 0 -> missing; ngưỡng n_min 1/2/3 là tham số Phase 1"
+  download_date: TBD
+  license: TBD (EOG — ghi công theo điều khoản EOG)
+  checksum_sha256: TBD
+  status: NOT_VERIFIED
+  evidence: "inspriring-newton:province_pipeline/sources.py (VIIRS_MONTHLY), task_pipeline/stats.py:133"
+  notes: "Ảnh thô dùng cho M0–M3. Không dùng VCMCFG lẫn trong cùng chuỗi."
+
+- dataset_id: D01-filtered
+  product: VIIRS tháng đã lọc của repo (KHÔNG phải sản phẩm EOG)
+  provider: "dự án (task_pipeline/derive.py: viirs_filtered)"
+  local_path: "E:\\SatelliteData\\VN_NTL_Panel_2004_2025\\data_intermediate\\VIIRS_MONTHLY\\<NN_slug>\\"
+  bands_or_fields: [avg_rad_filtered]
+  unit: nW cm^-2 sr^-1
+  qa_rule: "cf_cvg=0 -> NoData; âm -> 0; > max(3*trung vị năm, trung vị+5) -> trung vị năm"
+  status: NOT_VERIFIED
+  evidence: "inspriring-newton:task_pipeline/derive.py dòng ~190–235"
+  notes: "Mất băng cf_cvg; spike bị chặn (F1, F2). Chỉ dùng làm biến thể độ vững."
+
+- dataset_id: D02
+  product: Dynamic World V1
+  provider: Google / WRI
+  source_url: https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_DYNAMICWORLD_V1
+  temporal_start: 2024-01-01
+  temporal_end_exclusive: 2025-01-01
+  local_path: TBD
+  bands_or_fields: [built, label, số quan sát hợp lệ]
+  status: MISSING
+  evidence: "Không có mã hay đường dẫn trong repo"
+
+- dataset_id: D03
+  product: OSM Vietnam PBF, snapshot 210101, 220101, 230101, 240101, 250101
+  provider: Geofabrik / © OpenStreetMap contributors
+  source_url: https://download.geofabrik.de/asia/vietnam.html
+  local_path: "data/osm/vietnam_download/ (hiện chỉ có vietnam-latest.osm.pbf theo mã)"
+  format: osm.pbf
+  license: ODbL 1.0
+  checksum_sha256: TBD
+  status: MISSING
+  evidence: "research/nei/01_fetch_data_config.py: DEFAULT_PBF"
+
+- dataset_id: D04
+  product: GADM 4.1, 63 tỉnh trước sáp nhập
+  provider: GADM
+  local_path: backend/core/ranh_gioi/config/boundaries.geojson
+  crs: TBD
+  license: "GADM — chỉ dùng phi thương mại; kiểm tra khi phát hành"
+  checksum_sha256: "TBD (boundaries.metadata.json có SHA-256 bản dựng)"
+  status: PARTIAL
+  evidence: "backend/core/ranh_gioi/prepare_gadm.py, gadm41_province_crosswalk.csv"
+  notes: "Chưa có cấp quận/huyện; chưa đối chiếu NSO"
+
+- dataset_id: D05
+  product: WorldPop mật độ dân (người/km²)
+  provider: WorldPop
+  source_url: https://hub.worldpop.org/
+  local_path: data/worldpop/ (đúng MỘT raster, năm 2020)
+  unit: people/km^2
+  status: PARTIAL
+  evidence: "research/nei/02_extract_L_NE.py dòng 1006–1010; CLAUDE.md (WorldPop 2020)"
+  notes: "Cần 2020–2024 cùng phiên bản; NaN đang bị đổi thành 0 (F4)"
+
+- dataset_id: D06
+  product: Anchor labels (tự xây)
+  status: MISSING
+  notes: "Nút thắt chính của đặc tả (7.2)"

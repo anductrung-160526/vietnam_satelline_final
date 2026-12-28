@@ -25,3 +25,6 @@ data_processed/
 data/osm/
 data/worldpop/
 data/ntl/
+
+# Kết quả kiểm kê Phase 0 NEI (scripts/kiem_ke_nei_phase0.py): đường dẫn máy, không commit.
+outputs/
