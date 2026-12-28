@@ -17,3 +17,6 @@ backend/data/provinces.geojson
 data_processed/
 
 .pytest_cache/
+
+# Isolated NEI research Python environment
+.venv-nei/
