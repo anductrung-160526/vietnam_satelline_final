@@ -14,10 +14,10 @@ python -m venv .venv-nei
 .\.venv-nei\Scripts\python.exe -m pip install -r research/nei/requirements.txt
 $PY = ".\.venv-nei\Scripts\python.exe"
 $ROOT = "E:\SatelliteData\NEI_Research"
-$PROJECT = "TEN_PROJECT_GEE_CUA_BAN"
+$PROJECT = "vngis-ee-2"
 ```
 
-Dùng Python 3.11 hoặc 3.12. Thay `$ROOT` và `$PROJECT` bằng đường dẫn/project Earth Engine thật. Không ghi email, token, credentials hoặc file dữ liệu vào Git. Với Linux/macOS, dùng `python3`, `.venv-nei/bin/python` và đường dẫn tương ứng; cú pháp biến trên là PowerShell.
+Dùng Python 3.11 hoặc 3.12. Thay `$ROOT` nếu ổ dữ liệu của bạn khác. `$PROJECT` đã đặt theo project Earth Engine `vngis-ee-2`; có thể đổi nếu cần. Không ghi email, token, credentials hoặc file dữ liệu vào Git. Với Linux/macOS, dùng `python3`, `.venv-nei/bin/python` và đường dẫn tương ứng; cú pháp biến trên là PowerShell.
 
 ## 2. Ranh giới nghiên cứu
 
